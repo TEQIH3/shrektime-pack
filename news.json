@@ -1,6 +1,12 @@
 {
   "announcements": [
     {
+      "title": "MISE À JOUR 1.2.0 !",
+      "body": "La 1.2.0 est disponible :\n\n• Saute-oignon : les projectiles s'affichent maintenant là où ils touchent.",
+      "date": "2026-12-27",
+      "type": "info"
+    },
+    {
       "title": "MISE À JOUR 1.1.9 !",
       "body": "La 1.1.9 est disponible :\n\n• Nouvel accueil avec ton personnage en 3D.\n• Boutique identique au /shop du jeu.\n• Plein écran avec F11.\n• Saute-oignon refait : 7 biomes, 21 niveaux et un mode Infini.\n• Deux nouveaux mini-jeux : La tour de Fiona et Memory.\n• 37 succès, un titre à faire évoluer et 5 classements.\n• Liaison Discord : nouvelle méthode expliquée (/discord link).",
       "date": "2026-12-27",
