@@ -1,6 +1,12 @@
 {
   "announcements": [
     {
+      "title": "MISE À JOUR 1.2.2 !",
+      "body": "La 1.2.2 est disponible :\n\n• « Aujourd'hui » sur l'accueil : récompense du jour, quêtes, votes et prochains événements.\n• Notifications Windows avant un événement ou quand ta récompense est prête (réglable dans les Paramètres).\n• Profil plus complet : temps de jeu, classements, métiers.\n• « Jouer sur Bedrock » : l'adresse, ou l'ami ShrekTime3329 à ajouter.\n• Nouvelle page shrektime.fr/compte : ton compte, tes quêtes et les six mini-jeux, même sur téléphone.\n• La boutique du launcher est aussi sur shrektime.fr/boutique.\n• Connexion au serveur chiffrée.",
+      "date": "2026-12-28",
+      "type": "info"
+    },
+    {
       "title": "MISE À JOUR 1.2.1 !",
       "body": "La 1.2.1 est disponible :\n\n• Change de skin depuis le launcher : le bouton est sous ton personnage.\n• Oignon clicker : les scores au-dessus du milliard restent dans le classement.",
       "date": "2026-12-28",
