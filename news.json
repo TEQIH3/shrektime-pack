@@ -1,0 +1,70 @@
+{
+  "announcements": [
+    {
+      "title": "MISE À JOUR 1.2.2 !",
+      "body": "La 1.2.2 est disponible :\n\n• « Aujourd'hui » sur l'accueil : récompense du jour, quêtes, votes et prochains événements.\n• Notifications Windows avant un événement ou quand ta récompense est prête (réglable dans les Paramètres).\n• Profil plus complet : temps de jeu, classements, métiers.\n• « Jouer sur Bedrock » : l'adresse, ou l'ami ShrekTime3329 à ajouter.\n• Nouvelle page shrektime.fr/compte : ton compte, tes quêtes et les six mini-jeux, même sur téléphone.\n• La boutique du launcher est aussi sur shrektime.fr/boutique.\n• Connexion au serveur chiffrée.",
+      "date": "2026-12-28",
+      "type": "info"
+    },
+    {
+      "title": "MISE À JOUR 1.2.1 !",
+      "body": "La 1.2.1 est disponible :\n\n• Change de skin depuis le launcher : le bouton est sous ton personnage.\n• Oignon clicker : les scores au-dessus du milliard restent dans le classement.",
+      "date": "2026-12-28",
+      "type": "info"
+    },
+    {
+      "title": "MISE À JOUR 1.2.0 !",
+      "body": "La 1.2.0 est disponible :\n\n• Saute-oignon : les projectiles s'affichent maintenant là où ils touchent.",
+      "date": "2026-12-27",
+      "type": "info"
+    },
+    {
+      "title": "MISE À JOUR 1.1.9 !",
+      "body": "La 1.1.9 est disponible :\n\n• Nouvel accueil avec ton personnage en 3D.\n• Boutique identique au /shop du jeu.\n• Plein écran avec F11.\n• Saute-oignon refait : 7 biomes, 21 niveaux et un mode Infini.\n• Deux nouveaux mini-jeux : La tour de Fiona et Memory.\n• 37 succès, un titre à faire évoluer et 5 classements.\n• Liaison Discord : nouvelle méthode expliquée (/discord link).",
+      "date": "2026-12-27",
+      "type": "info"
+    },
+    {
+      "title": "MISE À JOUR 1.1.8 !",
+      "body": "La 1.1.8 est disponible :\n\n• Nouvelle option « Minimap et carte du monde » (Xaero's) dans les Paramètres.\n• Désactivée par défaut : coche la case pour l'activer, le changement s'applique au prochain lancement.",
+      "date": "2026-10-29",
+      "type": "info"
+    },
+    {
+      "title": "MISE À JOUR 1.1.7 !",
+      "body": "La 1.1.7 est disponible :\n\n• Mini-jeux entièrement refaits (Saute-oignon, Oignon clicker).\n• Nouveau menu déroulant 🏆.\n• Minecraftdle : l'objet du jour.\n• Conseil selon ton PC.\n• Galerie de captures d'écran.\n• Profil et classements.",
+      "date": "2026-10-24",
+      "type": "info"
+    },
+    {
+      "title": "Mise à jour du Launcher !",
+      "body": "La 1.1.1 est disponible :\n\n• Nouvel onglet « Boutique », permettant d'acheter des objets directement depuis le Launcher, et de les recevoir en jeu.\n• Système de mise à jour automatique du Launcher.\n\nNouvelles commandes in-game :\n• /launcher pour obtenir un code permettant de linker son compte au Launcher.\n• /launcher shop pour récupérer les items achetés sur le Launcher.",
+      "date": "2026-10-13",
+      "type": "info"
+    },
+    {
+      "title": "Télécharger le Launcher",
+      "body": "https://github.com/TEQIH3/shrektime-pack/releases/latest",
+      "date": "2026-10-13",
+      "type": "info"
+    },
+    {
+      "title": "LAUNCHER SHREKTIME !",
+      "body": "Bienvenue sur notre nouveau launcher !",
+      "date": "2026-10-08",
+      "type": "info"
+    }
+  ],
+  "patchnotes": [
+    {
+      "version": "1.2",
+      "date": "2026-08-23",
+      "title": "L'ECONOMY UPDATE EST ENFIN LA !",
+      "items": [
+        "Shop",
+        "Métiers",
+        "Caisses... et plus encore !"
+      ]
+    }
+  ]
+}
