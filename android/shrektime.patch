@@ -1,5 +1,5 @@
 diff --git a/app_pojavlauncher/build.gradle b/app_pojavlauncher/build.gradle
-index 11a696b..e020d19 100644
+index 11a696b..5c8fff9 100644
 --- a/app_pojavlauncher/build.gradle
 +++ b/app_pojavlauncher/build.gradle
 @@ -86,10 +86,10 @@ android {
@@ -36,7 +36,7 @@ index 11a696b..e020d19 100644
                  arguments "APP_SHORT_COMMANDS=true"
              }
          }
-+        ndk { abiFilters "arm64-v8a" } // tous les Galaxy récents, dont le S24 Ultra
++        ndk { abiFilters System.getenv("SHREK_ABI") ?: "arm64-v8a" } // arm64 : tous les Galaxy récents, dont le S24 Ultra
      }
  
      buildTypes {
@@ -19812,3 +19812,16 @@ index 39b7d4b..0a81c23 100644
      <string name="demo_versions_supported">Only Vanilla 1.3.1 and above are supported on demo accounts</string>
      <string name="demo_unsupported">Demo Profile not supported</string>
      <string name="change_account">Please change accounts to use this function</string>
+diff --git a/settings.gradle b/settings.gradle
+index e2626f6..857baeb 100644
+--- a/settings.gradle
++++ b/settings.gradle
+@@ -1,7 +1,7 @@
+ pluginManagement {
+     repositories {
+-        gradlePluginPortal()
+         google()
++        gradlePluginPortal()
+     }
+ }
+ 
