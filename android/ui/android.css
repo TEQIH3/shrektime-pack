@@ -1,0 +1,109 @@
+/* Adaptation au tactile et aux écrans de téléphone ; le reste vient de style.css, identique au PC. */
+html { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; overscroll-behavior: none; }
+body { font-family: "Segoe UI", Roboto, system-ui, sans-serif; }
+[hidden] { display: none !important; }
+dialog { max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; }
+#pack-profile { width: 100%; margin-top: 8px; padding: 12px; border-radius: 6px; background: #0c120b; color: #eef1de; border: 1px solid rgba(215, 238, 106, .22); font: inherit; }
+.android-tools { flex-wrap: wrap; }
+dialog .android-tools button { flex: 1 1 40%; }
+main { overflow-y: auto; scrollbar-width: none; }
+#status-text { white-space: nowrap; }
+dialog input { min-width: 0; }
+
+/* ---------- Téléphone couché ---------- */
+@media (orientation: landscape) and (max-height: 540px) {
+  .app { padding: 8px 18px 10px; }
+  .brand img { width: 32px; height: 32px; }
+  main { gap: 2px; }
+  main .title, main:has(#play:not(.hidden)) .title { width: 240px; }
+  main .tagline, main:has(#play:not(.hidden)) .tagline { display: none; }
+  .hero, .hero:has(#btn-skin:not(.hidden)) { height: 300px; }
+  #hero { height: 236px; width: 168px; }
+  .home .play-body { padding: 12px 16px; }
+  .chips { margin-bottom: 8px; }
+  .bar { margin: 8px 0 6px; }
+  .card { padding: 14px 20px; }
+  .t-scroll, #today-body { max-height: 52vh; }
+  .lb-list { height: 44vh; }
+  #skin-view { height: 250px; width: 180px; }
+  .memo { grid-template-columns: repeat(8, 88px); } .memo button { width: 88px; height: 88px; }
+  .mcg-panel { zoom: .82; }
+  .c-wrap { gap: 20px; } .c-left { width: 260px; gap: 6px; } .c-onion { width: 130px; height: 130px; } .c-sprite { width: 90px; height: 90px; }
+}
+
+/* ---------- Téléphone debout ---------- */
+@media (orientation: portrait) and (max-width: 699px) {
+  .app { padding: 8px 12px 10px; }
+  .topbar { gap: 4px; }
+  .brand span { display: none; }
+  .links { gap: 0; flex: 1; justify-content: flex-end; }
+  .links button { padding: 12px 9px; }
+  .links .icon { padding: 10px 9px; }
+  .menu-panel { position: fixed; top: 58px; right: 10px; left: 10px; }
+  .links .menu-panel button { padding: 14px 12px; font-size: 16px; }
+
+  main { justify-content: safe center; }
+  .title { width: 92%; }
+  main:has(#play:not(.hidden)) .title { width: 72%; }
+  .tagline { text-align: center; margin-bottom: 12px; }
+  .banner { max-width: 100%; margin: 0 0 10px; }
+  .card { width: 100%; padding: 18px 16px; }
+  #login .row { flex-direction: column; }
+  #login button, #login input { min-height: 50px; }
+  .home { flex-direction: column; width: 100%; gap: 8px; }
+  .home .play-body { width: 100%; flex: none; padding: 14px; }
+  .hero, .hero:has(#btn-skin:not(.hidden)) { height: 272px; }
+  #hero { height: 206px; width: 150px; }
+  .hero .portrait { margin: 14px 0; }
+  #btn-skin { padding: 9px 18px; }
+  .play-body > .row { flex-direction: column; gap: 10px; }
+  button.play { padding: 18px; font-size: 18px; }
+  button.play.shop-play { width: 100%; padding: 14px; font-size: 16px; }
+  .alt-links { justify-content: space-around; } button.link { padding: 10px 0; }
+
+  footer { gap: 6px; margin-top: 8px; }
+  .countdown { max-width: 46vw; }
+  #version { font-size: 10px; text-align: right; }
+  .news { width: 100%; }
+  .news .close { font-size: 22px; padding: 8px 14px; }
+  .players { left: 12px; right: 12px; width: auto; bottom: 60px; max-height: 50vh; }
+  #update-banner { width: 94vw; }
+  .toast { max-width: 94vw; width: max-content; }
+  .toast.adv { left: 12px; right: 12px; min-width: 0; width: auto; }
+
+  dialog, dialog.wide { width: 94vw !important; max-width: 94vw !important; padding: 18px 16px; }
+  dialog button { min-height: 44px; }
+  .check { padding: 6px 0; } .check input { width: 22px; height: 22px; flex: none; }
+  input[type="range"] { height: 34px; }
+  .stats, .ach, .gcards { grid-template-columns: 1fr; }
+  .t-head { flex-direction: column; gap: 0; }
+  .t-scroll, #today-body { max-height: 62vh; }
+  .lb-tabs { gap: 4px; } dialog .lb-tabs button { padding: 8px 0; font-size: 10px; }
+  .lb-list { height: 46vh; }
+  .skin-body { flex-direction: column; gap: 10px; } .skin-side { width: 100%; } #skin-view { height: 230px; width: 170px; }
+  .skin-side .row { flex-wrap: wrap; }
+
+  /* boutique : le coffre de 528 px rentre en largeur */
+  .game-bar { padding: 8px 10px; gap: 8px; flex-wrap: wrap; }
+  .shop .game-bar { justify-content: space-between; }
+  .shop-find { order: 9; flex: 1 0 100%; }
+  #shop-title { flex: 1; max-width: none; }
+  #shop-note { display: none; }
+  .shop .game-bar button { min-width: 0; zoom: .86; }
+  #shop-back:not(.hidden) ~ #shop-title { display: none; }
+  .shop-body { padding: 10px 0; overflow-x: hidden; }
+  .mcg-panel { zoom: .74; }
+  .mc-panel { max-width: 96vw; }
+  .shop-tabs { padding: 8px 10px 0; gap: 4px; }
+
+  /* mini-jeux */
+  .g-tower { max-width: 100%; height: auto; }
+  .memo { grid-template-columns: repeat(4, 82px); gap: 8px; } .memo button { width: 82px; height: 82px; } .memo button img { width: 54px; height: 54px; }
+  .c-wrap { flex-direction: column; gap: 8px; width: 100%; height: 100%; padding: 8px 10px; }
+  .c-left { width: 100%; gap: 6px; } .c-soup { min-height: 0; } .c-right { min-height: 0; }
+  .g-ready { padding: 0 16px; text-align: center; } .g-ready strong { font-size: 32px; }
+  .run-menu { overflow-y: auto; justify-content: flex-start; }
+  .run-head { flex-wrap: wrap; gap: 8px 14px; } .run-head h2 { font-size: 18px; }
+  .run-worlds { grid-template-columns: 1fr 1fr; }
+  .g-canvas.run { object-fit: contain; }
+}

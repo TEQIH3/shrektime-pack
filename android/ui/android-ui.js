@@ -1,0 +1,35 @@
+// Petites différences de l'écran sur téléphone : réglages propres à Android, rien d'autre.
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const N = window.ShrekNative;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  // sans effet sur un téléphone : le jeu prend tout l'écran, et Discord n'affiche l'activité que depuis un PC
+  for (const id of ["hide-on-launch", "notify", "background", "discord-presence"]) { const c = $(id); if (c) c.closest("label").hidden = true; }
+
+  // mémoire : on ne propose pas plus que ce que le téléphone peut donner au jeu
+  $("ram").max = String(N.maxRam());
+
+  // version du modpack
+  const wrap = el("label", "field"), sel = el("select"), note = el("small", "muted", "Le changement s'applique au prochain lancement du jeu.");
+  sel.id = "pack-profile";
+  for (const [v, t] of [["lite", "Légère : la plus fluide (conseillée)"], ["full", "Complète : avec les mods visuels"], ["secours", "Secours : si le jeu ne démarre pas"]]) { const o = el("option", "", t); o.value = v; sel.append(o); }
+  wrap.append(el("span", "", "Version du modpack"), sel, note);
+  $("performance").closest("label").after(wrap);
+  sel.addEventListener("change", () => window.api.saveSettings({ packProfile: sel.value }));
+  $("btn-settings").addEventListener("click", async () => { sel.value = (await window.api.info()).settings.packProfile; });
+
+  // commandes tactiles, manette et moteur de rendu : écrans de l'appli
+  const tools = el("div", "row tools android-tools");
+  for (const [screen, label] of [["controls", "Boutons tactiles"], ["gamepad", "Manette"], ["advanced", "Réglages avancés"], ["renderer", "Moteur de rendu"], ["log", "Partager le journal"]]) {
+    const b = el("button", "", label); b.type = "button"; b.addEventListener("click", () => N.open(screen)); tools.append(b);
+  }
+  const trouble = [...$("settings").querySelectorAll("h3")].find((h) => h.textContent === "Dépannage");
+  trouble.before(el("h3", "sub", "Téléphone"), tools);
+  $("settings").append(el("p", "muted note", "Basé sur Angel Aura Amethyst et PojavLauncher (licence LGPLv3). Non affilié à Mojang ni à Microsoft."));
+
+  // connexion Microsoft : elle se termine après la fermeture de l'écran de Microsoft
+  if (N.loginPending()) $("login-error").textContent = "Connexion à Microsoft en cours…";
+  window.api.on("account", (acc) => { $("login-error").textContent = ""; showPlay(acc); });
+  window.api.on("login-error", (t) => { $("login-error").textContent = t; });
+})();

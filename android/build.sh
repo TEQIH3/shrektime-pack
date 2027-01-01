@@ -16,5 +16,13 @@ if [ ! -d "$WORK/.git" ]; then
 fi
 cd "$WORK"
 bash scripts/languagelist_updater.sh
+# Écrans du launcher PC, repris de son installeur (il faut 7z et python3)
+PC_VERSION=1.2.2
+PC_SETUP="${SHREK_PC_LAUNCHER:-}"
+if [ -z "$PC_SETUP" ]; then
+  PC_SETUP="$WORK/launcher-pc-$PC_VERSION.exe"
+  [ -f "$PC_SETUP" ] || curl -fL --retry 3 -o "$PC_SETUP" "https://github.com/TEQIH3/shrektime-pack/releases/download/v$PC_VERSION/ShrekTime-Launcher-Setup-$PC_VERSION.exe"
+fi
+python3 "$HERE/ui/prepare_ui.py" "$PC_SETUP" app_pojavlauncher/src/main/assets/shrekui
 ./gradlew --no-daemon :app_pojavlauncher:assembleRelease
 ls -l app_pojavlauncher/build/outputs/apk/release/*.apk
