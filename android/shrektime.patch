@@ -1,5 +1,5 @@
 diff --git a/app_pojavlauncher/build.gradle b/app_pojavlauncher/build.gradle
-index 11a696b..38aa8f5 100644
+index 11a696b..952bb63 100644
 --- a/app_pojavlauncher/build.gradle
 +++ b/app_pojavlauncher/build.gradle
 @@ -86,10 +86,10 @@ android {
@@ -27,8 +27,8 @@ index 11a696b..38aa8f5 100644
          targetSdkVersion 34
 -        versionCode 10000000
 -        versionName getVersionName()
-+        versionCode 2
-+        versionName "0.1.1"
++        versionCode 3
++        versionName "0.1.2"
          multiDexEnabled true //important
          resValue 'string', 'curseforge_api_key', getCFApiKey()
          externalNativeBuild {
@@ -1553,10 +1553,10 @@ index 0000000..ee81cbd
 +}
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekConfig.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekConfig.java
 new file mode 100644
-index 0000000..029d0d6
+index 0000000..7d92193
 --- /dev/null
 +++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekConfig.java
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,51 @@
 +package net.kdt.pojavlaunch.shrek;
 +
 +import static net.kdt.pojavlaunch.prefs.LauncherPreferences.DEFAULT_PREF;
@@ -1587,6 +1587,7 @@ index 0000000..029d0d6
 +    private static final String KEY_MODE = "shrek_mode";
 +    private static final String KEY_AUTOJOIN = "shrek_autojoin";
 +    private static final String KEY_XAERO = "shrek_xaero";
++    private static final String KEY_ANGLE_APPLIED = "shrek_angle_applied";
 +
 +    public static int getMode() { return DEFAULT_PREF.getInt(KEY_MODE, ShrekModes.FLUIDE); }
 +    public static boolean isAutoJoin() { return DEFAULT_PREF.getBoolean(KEY_AUTOJOIN, true); }
@@ -1597,6 +1598,9 @@ index 0000000..029d0d6
 +    public static void setAutoJoin(boolean on) { DEFAULT_PREF.edit().putBoolean(KEY_AUTOJOIN, on).commit(); }
 +    public static void setXaero(boolean on) { DEFAULT_PREF.edit().putBoolean(KEY_XAERO, on).commit(); }
 +
++    public static boolean isAngleApplied() { return DEFAULT_PREF.getBoolean(KEY_ANGLE_APPLIED, false); }
++    public static void setAngleApplied() { DEFAULT_PREF.edit().putBoolean(KEY_ANGLE_APPLIED, true).commit(); }
++
 +    public static File getRoot() { return new File(Tools.DIR_GAME_HOME, GAME_DIR); }
 +
 +    /** Galaxy S24 Ultra (SM-S928B, SM-S928U, SM-S9280…). */
@@ -1606,10 +1610,10 @@ index 0000000..029d0d6
 +}
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekLauncher.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekLauncher.java
 new file mode 100644
-index 0000000..3c7c714
+index 0000000..c2bf22b
 --- /dev/null
 +++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekLauncher.java
-@@ -0,0 +1,118 @@
+@@ -0,0 +1,126 @@
 +package net.kdt.pojavlaunch.shrek;
 +
 +import com.kdt.mcgui.ProgressLayout;
@@ -1644,6 +1648,14 @@ index 0000000..3c7c714
 +            p.javaArgs = "-XX:+UseG1GC -XX:MaxGCPauseMillis=50";
 +            LauncherProfiles.mainProfileJson.profiles.put(ShrekConfig.PROFILE_ID, p);
 +            LauncherProfiles.write();
++        }
++        // Avec la minimap Xaero, MobileGlues fait clignoter l'interface (viseur, textes) sur les puces
++        // Adreno s'il passe par le pilote OpenGL du téléphone : on passe par ANGLE (Vulkan).
++        // Une seule fois, pour respecter ensuite le choix fait dans « Moteur de rendu ».
++        if (!ShrekConfig.isAngleApplied()) {
++            p.useANGLE = true;
++            LauncherProfiles.write();
++            ShrekConfig.setAngleApplied();
 +        }
 +        if (!ShrekConfig.PROFILE_ID.equals(LauncherPreferences.DEFAULT_PREF.getString(LauncherPreferences.PREF_KEY_CURRENT_PROFILE, ""))) {
 +            LauncherPreferences.DEFAULT_PREF.edit().putString(LauncherPreferences.PREF_KEY_CURRENT_PROFILE, ShrekConfig.PROFILE_ID).commit();
