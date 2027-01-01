@@ -1,5 +1,5 @@
 diff --git a/app_pojavlauncher/build.gradle b/app_pojavlauncher/build.gradle
-index 11a696b..952bb63 100644
+index 11a696b..85e37a9 100644
 --- a/app_pojavlauncher/build.gradle
 +++ b/app_pojavlauncher/build.gradle
 @@ -86,10 +86,10 @@ android {
@@ -27,8 +27,8 @@ index 11a696b..952bb63 100644
          targetSdkVersion 34
 -        versionCode 10000000
 -        versionName getVersionName()
-+        versionCode 3
-+        versionName "0.1.2"
++        versionCode 4
++        versionName "0.1.3"
          multiDexEnabled true //important
          resValue 'string', 'curseforge_api_key', getCFApiKey()
          externalNativeBuild {
@@ -1553,10 +1553,10 @@ index 0000000..ee81cbd
 +}
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekConfig.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekConfig.java
 new file mode 100644
-index 0000000..7d92193
+index 0000000..59713ef
 --- /dev/null
 +++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekConfig.java
-@@ -0,0 +1,51 @@
+@@ -0,0 +1,52 @@
 +package net.kdt.pojavlaunch.shrek;
 +
 +import static net.kdt.pojavlaunch.prefs.LauncherPreferences.DEFAULT_PREF;
@@ -1587,7 +1587,7 @@ index 0000000..7d92193
 +    private static final String KEY_MODE = "shrek_mode";
 +    private static final String KEY_AUTOJOIN = "shrek_autojoin";
 +    private static final String KEY_XAERO = "shrek_xaero";
-+    private static final String KEY_ANGLE_APPLIED = "shrek_angle_applied";
++    private static final String KEY_ANGLE_SINCE = "shrek_angle_since";
 +
 +    public static int getMode() { return DEFAULT_PREF.getInt(KEY_MODE, ShrekModes.FLUIDE); }
 +    public static boolean isAutoJoin() { return DEFAULT_PREF.getBoolean(KEY_AUTOJOIN, true); }
@@ -1598,8 +1598,9 @@ index 0000000..7d92193
 +    public static void setAutoJoin(boolean on) { DEFAULT_PREF.edit().putBoolean(KEY_AUTOJOIN, on).commit(); }
 +    public static void setXaero(boolean on) { DEFAULT_PREF.edit().putBoolean(KEY_XAERO, on).commit(); }
 +
-+    public static boolean isAngleApplied() { return DEFAULT_PREF.getBoolean(KEY_ANGLE_APPLIED, false); }
-+    public static void setAngleApplied() { DEFAULT_PREF.edit().putBoolean(KEY_ANGLE_APPLIED, true).commit(); }
++    /** Date du dernier réglage automatique d'ANGLE, 0 s'il n'a jamais été fait. */
++    public static long getAngleSince() { return DEFAULT_PREF.getLong(KEY_ANGLE_SINCE, 0); }
++    public static void setAngleSince(long time) { DEFAULT_PREF.edit().putLong(KEY_ANGLE_SINCE, time).commit(); }
 +
 +    public static File getRoot() { return new File(Tools.DIR_GAME_HOME, GAME_DIR); }
 +
@@ -1610,11 +1611,13 @@ index 0000000..7d92193
 +}
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekLauncher.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekLauncher.java
 new file mode 100644
-index 0000000..c2bf22b
+index 0000000..806f065
 --- /dev/null
 +++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekLauncher.java
-@@ -0,0 +1,126 @@
+@@ -0,0 +1,151 @@
 +package net.kdt.pojavlaunch.shrek;
++
++import android.util.Log;
 +
 +import com.kdt.mcgui.ProgressLayout;
 +
@@ -1629,7 +1632,9 @@ index 0000000..c2bf22b
 +import org.json.JSONException;
 +import org.json.JSONObject;
 +
++import java.io.BufferedReader;
 +import java.io.File;
++import java.io.FileReader;
 +import java.io.IOException;
 +
 +/** Préparation du jeu avant le lancement (bouton JOUER) et réparation. */
@@ -1652,14 +1657,35 @@ index 0000000..c2bf22b
 +        // Avec la minimap Xaero, MobileGlues fait clignoter l'interface (viseur, textes) sur les puces
 +        // Adreno s'il passe par le pilote OpenGL du téléphone : on passe par ANGLE (Vulkan).
 +        // Une seule fois, pour respecter ensuite le choix fait dans « Moteur de rendu ».
-+        if (!ShrekConfig.isAngleApplied()) {
-+            p.useANGLE = true;
++        // Si le pilote graphique plante ensuite avec ANGLE, on le coupe pour que le jeu démarre.
++        long since = ShrekConfig.getAngleSince();
++        boolean first = since == 0;
++        if (first || (p.useANGLE && graphicsCrashAfter(since))) {
++            p.useANGLE = first;
 +            LauncherProfiles.write();
-+            ShrekConfig.setAngleApplied();
++            ShrekConfig.setAngleSince(System.currentTimeMillis());
 +        }
 +        if (!ShrekConfig.PROFILE_ID.equals(LauncherPreferences.DEFAULT_PREF.getString(LauncherPreferences.PREF_KEY_CURRENT_PROFILE, ""))) {
 +            LauncherPreferences.DEFAULT_PREF.edit().putString(LauncherPreferences.PREF_KEY_CURRENT_PROFILE, ShrekConfig.PROFILE_ID).commit();
 +        }
++    }
++
++    /** @return true si Java a laissé, après cette date, un rapport de plantage dans le pilote graphique */
++    private static boolean graphicsCrashAfter(long time) {
++        File[] reports = ShrekConfig.getRoot().listFiles((dir, name) -> name.startsWith("hs_err_pid") && name.endsWith(".log"));
++        if (reports == null) return false;
++        for (File f : reports) {
++            if (f.lastModified() <= time) continue;
++            try (BufferedReader in = new BufferedReader(new FileReader(f))) {
++                String line;
++                for (int i = 0; i < 40 && (line = in.readLine()) != null; i++) {
++                    if (line.matches("# C +\\[.*(vulkan|angle|adreno|llvm-|libgsl).*")) return true;
++                }
++            } catch (IOException e) {
++                Log.w("ShrekLauncher", "Rapport illisible : " + f, e);
++            }
++        }
++        return false;
 +    }
 +
 +    /** Synchronise le pack, installe Fabric et prépare le profil. À appeler hors du fil principal. */
@@ -1832,6 +1858,22 @@ index 83471c8..5b606ad 100644
                      String versionMessage = realVersion; // Use provided version unless we find its a modded instance
  
                      // See if provided version is a modded version and if that version depends on another jar, check for presence of both jar's .json.
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/JREUtils.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/JREUtils.java
+index 5c7e51d..4fae3ed 100644
+--- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/JREUtils.java
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/JREUtils.java
+@@ -292,7 +292,10 @@ public class JREUtils {
+             }
+         }
+ 
+-        if(info.isAdreno() && !PREF_ZINK_PREFER_SYSTEM_DRIVER) {
++        // ANGLE plante dans Turnip sur l'Adreno 750 (Galaxy S24 Ultra) : il prend le pilote Vulkan du téléphone.
++        // Turnip reste utilisé par les moteurs Zink.
++        boolean mobileGluesAngle = Tools.useANGLE && "opengles_mobileglues".equals(LOCAL_RENDERER);
++        if(info.isAdreno() && !PREF_ZINK_PREFER_SYSTEM_DRIVER && !mobileGluesAngle) {
+             envMap.put("POJAV_LOAD_TURNIP", "1");
+         }
+ 
 diff --git a/app_pojavlauncher/src/main/res/drawable/shrek_play_background.xml b/app_pojavlauncher/src/main/res/drawable/shrek_play_background.xml
 new file mode 100644
 index 0000000..777576f
