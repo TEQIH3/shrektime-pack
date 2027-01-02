@@ -1,5 +1,5 @@
 diff --git a/app_pojavlauncher/build.gradle b/app_pojavlauncher/build.gradle
-index 11a696b..85e37a9 100644
+index 11a696b..0af3630 100644
 --- a/app_pojavlauncher/build.gradle
 +++ b/app_pojavlauncher/build.gradle
 @@ -86,10 +86,10 @@ android {
@@ -27,8 +27,8 @@ index 11a696b..85e37a9 100644
          targetSdkVersion 34
 -        versionCode 10000000
 -        versionName getVersionName()
-+        versionCode 4
-+        versionName "0.1.3"
++        versionCode 5
++        versionName "0.1.4"
          multiDexEnabled true //important
          resValue 'string', 'curseforge_api_key', getCFApiKey()
          externalNativeBuild {
@@ -210,10 +210,40 @@ index 8124b0c..e3bc376 100644
  
          super.onBackPressed();
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MainActivity.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MainActivity.java
-index 2cf7b8b..b58c31b 100644
+index 2cf7b8b..6fff77f 100644
 --- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MainActivity.java
 +++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MainActivity.java
-@@ -174,6 +174,8 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
+@@ -86,7 +86,7 @@ import java.io.IOException;
+ import java.util.List;
+ import java.util.Objects;
+ 
+-public class MainActivity extends BaseActivity implements ControlButtonMenuListener, EditorExitable, ServiceConnection, TouchControllerInputView.InputAreaRectListener {
++public class MainActivity extends BaseActivity implements ControlButtonMenuListener, EditorExitable, ServiceConnection, TouchControllerInputView.InputAreaRectListener, net.kdt.pojavlaunch.shrek.BedrockControls.Host {
+     public static volatile ClipboardManager GLOBAL_CLIPBOARD;
+     public static final String TAG = "MainActivity";
+     public static final String INTENT_MINECRAFT_VERSION = "intent_version";
+@@ -104,6 +104,8 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
+     private GyroControl mGyroControl = null;
+     private ControlLayout mControlLayout;
+     private HotbarView mHotbarView;
++    /** null avec les boutons tactiles classiques */
++    @Nullable private net.kdt.pojavlaunch.shrek.BedrockControls mBedrockControls;
+     private FrameLayout contentFrame;
+ 
+     @Nullable
+@@ -142,6 +144,11 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
+         if (Tools.hasTouchController(new File(gameDirPath)) || LauncherPreferences.PREF_FORCE_ENABLE_TOUCHCONTROLLER) {
+             TouchControllerUtils.initialize(this, touchControllerInputView);
+         }
++        if (net.kdt.pojavlaunch.shrek.BedrockControls.isInstalled(new File(gameDirPath))) {
++            mBedrockControls = new net.kdt.pojavlaunch.shrek.BedrockControls(this, contentFrame, this);
++            minecraftGLView.setBedrockControls(mBedrockControls);
++            mHotbarView.setVisibility(View.GONE); // TouchController gère déjà la barre d'objets
++        }
+         if (LauncherPreferences.PREF_GAMEPAD_FORCEDSDL_PASSTHRU) {
+             CallbackBridge.notifyLauncher(CallbackBridge.NOTIF_TYPE_SDL, CallbackBridge.ACTION_INIT_LAUNCHER_INTEGRATION);
+         }
+@@ -174,6 +181,8 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
          MCOptionUtils.MCOptionListener optionListener = MCOptionUtils::getMcScale;
          MCOptionUtils.addMCOptionListener(optionListener);
          mControlLayout.setModifiable(false);
@@ -222,13 +252,28 @@ index 2cf7b8b..b58c31b 100644
  
          // Listen to IME insets animation
          ViewCompat.setWindowInsetsAnimationCallback(contentFrame, new WindowInsetsAnimationCompat.Callback(WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_STOP) {
-@@ -327,6 +329,16 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
+@@ -313,6 +322,10 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
+         } catch (Throwable th) {
+             Tools.showError(this, th);
+         }
++        if (mBedrockControls != null) {
++            mControlLayout.setControlVisible(false);
++            return;
++        }
+         mDrawerPullButton.setVisibility(mControlLayout.hasMenuButton() ? View.GONE : View.VISIBLE);
+         mControlLayout.toggleControlVisible();
+     }
+@@ -327,6 +340,20 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
          });
      }
  
 +    private boolean mDexControlsHidden = false;
 +    /** DeX avec clavier et souris : on cache les boutons tactiles, l'onglet du menu reste accessible. */
 +    private void applyDexMode(Configuration config) {
++        if(mBedrockControls != null) {
++            mBedrockControls.onConfigurationChanged(config);
++            return;
++        }
 +        boolean hide = net.kdt.pojavlaunch.shrek.DexUtils.isDesktopPlay(config);
 +        if(hide == mDexControlsHidden || isInEditor) return;
 +        mDexControlsHidden = hide;
@@ -239,7 +284,15 @@ index 2cf7b8b..b58c31b 100644
      /** Boilerplate binding */
      private void bindValues(){
          mControlLayout = findViewById(R.id.main_control_layout);
-@@ -393,6 +405,7 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
+@@ -383,6 +410,7 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
+         super.onDestroy();
+         CallbackBridge.removeGrabListener(touchpad);
+         CallbackBridge.removeGrabListener(minecraftGLView);
++        if(mBedrockControls != null) mBedrockControls.release();
+         ContextExecutor.clearActivity();
+     }
+ 
+@@ -393,6 +421,7 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
          // Layout resize is practically guaranteed on a configuration change, and `onConfigurationChanged`
          // does not implicitly start a layout. So, request a layout and expect the screen dimensions to be valid after the]
          // post.
@@ -247,6 +300,96 @@ index 2cf7b8b..b58c31b 100644
          mControlLayout.requestLayout();
          mControlLayout.post(()->{
              // Child of mControlLayout, so refreshing size here is correct
+@@ -557,8 +586,39 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
+                 Toast.LENGTH_SHORT).show();
+     }
+ 
++    @Override
++    public boolean dispatchGenericMotionEvent(MotionEvent event) {
++        if(mBedrockControls != null) mBedrockControls.onMotion(event);
++        return super.dispatchGenericMotionEvent(event);
++    }
++
++    @Override
++    public void showGameKeyboard(float bottom) {
++        updateInputAreaRect(new RectF(0, 0, contentFrame.getWidth(), contentFrame.getHeight() * bottom));
++        touchCharInput.enable();
++        // Le champ vient d'être réaffiché : Android n'ouvre le clavier qu'une fois qu'il a vraiment le focus
++        touchCharInput.post(() -> {
++            android.view.inputmethod.InputMethodManager imm = ContextCompat.getSystemService(this, android.view.inputmethod.InputMethodManager.class);
++            if(imm != null) imm.showSoftInput(touchCharInput, 0);
++        });
++    }
++
++    @Override
++    public void hideGameKeyboard() {
++        ContextCompat.getSystemService(this, android.view.inputmethod.InputMethodManager.class)
++                .hideSoftInputFromWindow(touchCharInput.getWindowToken(), 0);
++        touchCharInput.disable();
++        updateInputAreaRect(null);
++    }
++
++    @Override
++    public void setMenuTabVisible(boolean visible) {
++        if(!isInEditor) mDrawerPullButton.setVisibility(visible ? View.VISIBLE : View.GONE);
++    }
++
+     @Override
+     public boolean dispatchKeyEvent(KeyEvent event) {
++        if(mBedrockControls != null) mBedrockControls.onKey(event);
+         if(isInEditor) {
+             if(event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                 if(event.getAction() == KeyEvent.ACTION_DOWN) mControlLayout.askToExit(this);
+@@ -672,6 +732,7 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
+         navDrawer.setAdapter(gameActionArrayAdapter);
+         navDrawer.setOnItemClickListener(gameActionClickListener);
+         isInEditor = false;
++        if(mBedrockControls != null) mControlLayout.setControlVisible(false);
+     }
+ 
+     @Override
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MinecraftGLSurface.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MinecraftGLSurface.java
+index 44f29bd..463df41 100644
+--- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MinecraftGLSurface.java
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MinecraftGLSurface.java
+@@ -94,6 +94,11 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
+     private AndroidPointerCapture mPointerCapture;
+     private boolean mLastGrabState = false;
+     public static boolean sdlEnabled = false;
++    private net.kdt.pojavlaunch.shrek.BedrockControls mBedrockControls;
++
++    /** @param controls null avec les boutons tactiles classiques */
++    public void setBedrockControls(net.kdt.pojavlaunch.shrek.BedrockControls controls) { mBedrockControls = controls; }
++
+     boolean useSurfaceView = LauncherPreferences.PREF_USE_ALTERNATE_SURFACE;
+ 
+     public MinecraftGLSurface(Context context) {
+@@ -245,6 +250,8 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
+         // Kinda need to send this back to the layout
+         if(((ControlLayout)getParent()).getModifiable()) return false;
+ 
++        if(mBedrockControls != null) mBedrockControls.onSurfaceTouch(e);
++
+         // Looking for a mouse to handle, won't have an effect if no mouse exists.
+         for (int i = 0; i < e.getPointerCount(); i++) {
+             int toolType = e.getToolType(i);
+@@ -262,6 +269,8 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
+                     return true;
+                 }
+             }else if(toolType != MotionEvent.TOOL_TYPE_STYLUS) continue;
++            // Le S Pen joue comme un doigt avec les commandes Bedrock
++            else if(mBedrockControls != null && mBedrockControls.ownsTouches()) continue;
+ 
+             // Mouse found
+             if(CallbackBridge.isGrabbing()) return false;
+@@ -269,6 +278,7 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
+             return true; //mouse event handled successfully
+         }
+         TouchControllerUtils.processTouchEvent(e, this);
++        if (mBedrockControls != null && mBedrockControls.ownsTouches()) return true;
+         if (mIngameProcessor == null || mInGUIProcessor == null) return true;
+         return mCurrentTouchProcessor.processTouchEvent(e);
+     }
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PojavApplication.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PojavApplication.java
 index 6a49727..961bac3 100644
 --- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PojavApplication.java
@@ -732,6 +875,283 @@ index f73aaf6..ad5e2b5 100644
          return 2048; //Default RAM allocation for 64 bits
      }
  
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/BedrockControls.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/BedrockControls.java
+new file mode 100644
+index 0000000..310562e
+--- /dev/null
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/BedrockControls.java
+@@ -0,0 +1,271 @@
++package net.kdt.pojavlaunch.shrek;
++
++import android.content.Context;
++import android.content.res.Configuration;
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.RectF;
++import android.hardware.input.InputManager;
++import android.os.Handler;
++import android.os.Looper;
++import android.view.Gravity;
++import android.view.InputDevice;
++import android.view.KeyEvent;
++import android.view.MotionEvent;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.FrameLayout;
++import android.widget.LinearLayout;
++
++import net.kdt.pojavlaunch.GrabListener;
++import net.kdt.pojavlaunch.customcontrols.gamepad.Gamepad;
++
++import org.lwjgl.glfw.CallbackBridge;
++
++import java.io.File;
++
++/**
++ * Commandes façon Bedrock : sait si le joueur utilise ses doigts, une manette ou un clavier et une souris,
++ * et le dit au mod « ShrekTime Mobile » qui adapte l'interface du jeu (voir LauncherBridge dans le mod).
++ */
++public final class BedrockControls implements GrabListener, InputManager.InputDeviceListener {
++    public interface Host {
++        /** @param bottom bas du champ de texte, de 0 à 1 : il doit rester visible au-dessus du clavier */
++        void showGameKeyboard(float bottom);
++        void hideGameKeyboard();
++        /** L'onglet du menu du launcher n'est montré que dans les menus du jeu. */
++        void setMenuTabVisible(boolean visible);
++    }
++
++    /** Type de message réservé au mod dans CallbackBridge.notifyLauncher. */
++    public static final int NOTIFY_TYPE = 100;
++    private static final int TOUCH = 0, GAMEPAD = 1, DESKTOP = 2;
++    private static final float STICK_THRESHOLD = .3f;
++    private static final int[] AXES = {MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ,
++            MotionEvent.AXIS_HAT_X, MotionEvent.AXIS_HAT_Y, MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_RTRIGGER,
++            MotionEvent.AXIS_BRAKE, MotionEvent.AXIS_GAS};
++
++    private static volatile BedrockControls sInstance;
++
++    private final Host mHost;
++    private final InputManager mInputManager;
++    private final Handler mHandler = new Handler(Looper.getMainLooper());
++    private final LinearLayout mBar;
++    private final View mShortcuts, mPause;
++    private volatile int mMode;
++    private volatile boolean mChatAsked, mShortcutsAsked, mPauseAsked;
++    private boolean mGrabbing;
++
++    /** Les mods des commandes Bedrock sont-ils installés (ni mode Secours, ni boutons classiques) ? */
++    public static boolean isInstalled(File gameDir) {
++        File mods = new File(gameDir, "mods");
++        for (String jar : PackSync.BEDROCK_MODS) if (!new File(mods, jar).isFile()) return false;
++        return true;
++    }
++
++    public BedrockControls(Context context, FrameLayout parent, Host host) {
++        mHost = host;
++        mInputManager = (InputManager) context.getSystemService(Context.INPUT_SERVICE);
++        mBar = new LinearLayout(context);
++        float dp = context.getResources().getDisplayMetrics().density;
++        addButton(context, dp, Icon.CHAT, "Tchat", () -> mChatAsked = true);
++        mShortcuts = addButton(context, dp, Icon.SLASH, "Raccourcis", () -> mShortcutsAsked = true);
++        mPause = addButton(context, dp, Icon.PAUSE, "Pause", () -> mPauseAsked = true);
++        mBar.setElevation(10 * dp);
++        mBar.setVisibility(View.GONE);
++        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
++        lp.topMargin = (int) (4 * dp);
++        parent.addView(mBar, lp);
++        // entre la barre de boss, au centre, et les effets de potion, à droite
++        parent.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
++            int margin = (r - l) * 17 / 100;
++            if (lp.rightMargin == margin) return;
++            lp.rightMargin = margin;
++            mBar.post(() -> mBar.setLayoutParams(lp));
++        });
++
++        mMode = DexUtils.isDex(context.getResources().getConfiguration()) ? DESKTOP : TOUCH;
++        if (hasGamepad()) mMode = GAMEPAD;
++        mInputManager.registerInputDeviceListener(this, mHandler);
++        CallbackBridge.addGrabListener(this);
++        sInstance = this;
++        refresh();
++    }
++
++    public void release() {
++        mInputManager.unregisterInputDeviceListener(this);
++        CallbackBridge.removeGrabListener(this);
++        if (sInstance == this) sInstance = null;
++    }
++
++    private View addButton(Context context, float dp, Icon icon, String description, Runnable action) {
++        View b = new IconButton(context, dp, icon);
++        b.setContentDescription(description);
++        b.setFocusable(false);
++        b.setOnClickListener(v -> action.run());
++        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams((int) (44 * dp), (int) (38 * dp));
++        lp.setMarginStart((int) (6 * dp));
++        mBar.addView(b, lp);
++        return b;
++    }
++
++    // ---------- Ce que le joueur utilise ----------
++
++    private void setMode(int mode) {
++        if (mMode == mode) return;
++        mMode = mode;
++        refresh();
++    }
++
++    private void refresh() {
++        mBar.setVisibility(mGrabbing && mMode != DESKTOP ? View.VISIBLE : View.GONE);
++        int others = mMode == TOUCH ? View.VISIBLE : View.GONE; // avec une manette, seul le tchat reste
++        mShortcuts.setVisibility(others);
++        mPause.setVisibility(others);
++        mHost.setMenuTabVisible(!mGrabbing);
++    }
++
++    /** En jeu et aux doigts, seul TouchController traite les touchers. */
++    public boolean ownsTouches() { return mGrabbing && mMode == TOUCH; }
++
++    /** Toucher reçu par la surface du jeu (pas par nos boutons). */
++    public void onSurfaceTouch(MotionEvent e) {
++        if (e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) setMode(DESKTOP);
++        // manette branchée : toucher un menu ne la met pas de côté
++        else if (e.getActionMasked() == MotionEvent.ACTION_DOWN && (mGrabbing || !hasGamepad())) setMode(TOUCH);
++    }
++
++    public void onMotion(MotionEvent e) {
++        if (Gamepad.isGamepadEvent(e)) {
++            if (isGamepad(e.getDevice()) && hasMoved(e)) setMode(GAMEPAD);
++        } else if (e.isFromSource(InputDevice.SOURCE_MOUSE) && e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) setMode(DESKTOP);
++    }
++
++    public void onKey(KeyEvent e) {
++        if (e.getAction() != KeyEvent.ACTION_DOWN || (e.getFlags() & KeyEvent.FLAG_SOFT_KEYBOARD) != 0) return;
++        InputDevice device = e.getDevice();
++        if (device == null || device.isVirtual()) return;
++        if (Gamepad.isGamepadEvent(e)) {
++            if (isGamepad(device)) setMode(GAMEPAD);
++        } else if (device.getKeyboardType() == InputDevice.KEYBOARD_TYPE_ALPHABETIC && !isGamepad(device) && !e.isSystem()) setMode(DESKTOP);
++    }
++
++    public void onConfigurationChanged(Configuration config) {
++        if (DexUtils.isDesktopPlay(config)) setMode(DESKTOP);
++    }
++
++    private static boolean hasMoved(MotionEvent e) {
++        for (int axis : AXES) if (Math.abs(e.getAxisValue(axis)) > STICK_THRESHOLD) return true;
++        return false;
++    }
++
++    /** Certains téléphones déclarent leur lecteur d'empreintes comme une manette : on veut un vrai stick et un bouton A. */
++    private static boolean isGamepad(InputDevice d) {
++        return d != null && !d.isVirtual() && d.supportsSource(InputDevice.SOURCE_JOYSTICK)
++                && d.getMotionRange(MotionEvent.AXIS_X) != null && d.hasKeys(KeyEvent.KEYCODE_BUTTON_A)[0];
++    }
++
++    private static boolean hasGamepad() {
++        for (int id : InputDevice.getDeviceIds()) if (isGamepad(InputDevice.getDevice(id))) return true;
++        return false;
++    }
++
++    @Override public void onInputDeviceAdded(int id) { if (isGamepad(InputDevice.getDevice(id))) setMode(GAMEPAD); }
++    @Override public void onInputDeviceRemoved(int id) { if (mMode == GAMEPAD && !hasGamepad()) setMode(TOUCH); }
++    @Override public void onInputDeviceChanged(int id) {}
++
++    @Override
++    public void onGrabState(boolean isGrabbing) {
++        mHandler.post(() -> {
++            mGrabbing = isGrabbing;
++            mChatAsked = mShortcutsAsked = mPauseAsked = false;
++            refresh();
++        });
++    }
++
++    // ---------- Messages du mod, reçus sur le fil du jeu ----------
++
++    public static boolean onModMessage(int... action) {
++        BedrockControls c = sInstance;
++        if (c == null || action.length == 0) return false;
++        boolean asked;
++        switch (action[0]) {
++            case 0: return c.mMode == GAMEPAD;
++            case 1: return c.mMode == DESKTOP;
++            case 2: asked = c.mChatAsked; c.mChatAsked = false; return asked;
++            case 3: asked = c.mShortcutsAsked; c.mShortcutsAsked = false; return asked;
++            case 4: asked = c.mPauseAsked; c.mPauseAsked = false; return asked;
++            case 5:
++                float bottom = action.length > 1 ? action[1] / 10000f : 1f;
++                c.mHandler.post(() -> c.mHost.showGameKeyboard(bottom));
++                return true;
++            case 6:
++                c.mHandler.post(c.mHost::hideGameKeyboard);
++                return true;
++            default: return false;
++        }
++    }
++
++    // ---------- Boutons ----------
++
++    private enum Icon { CHAT, SLASH, PAUSE }
++
++    private static final class IconButton extends View {
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final Path mPath = new Path();
++        private final RectF mRect = new RectF();
++        private final float mDp;
++        private final Icon mIcon;
++
++        IconButton(Context context, float dp, Icon icon) {
++            super(context);
++            mDp = dp;
++            mIcon = icon;
++        }
++
++        @Override
++        protected void drawableStateChanged() {
++            super.drawableStateChanged();
++            invalidate();
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            float w = getWidth(), h = getHeight(), cx = w / 2, cy = h / 2, u = mDp;
++            mPaint.setStyle(Paint.Style.FILL);
++            mPaint.setColor(isPressed() ? 0xC0707274 : 0x80202122);
++            canvas.drawRect(0, 0, w, h, mPaint);
++            mPaint.setStyle(Paint.Style.STROKE);
++            mPaint.setStrokeWidth(1.5f * u);
++            mPaint.setColor(0x90FFFFFF);
++            canvas.drawRect(.75f * u, .75f * u, w - .75f * u, h - .75f * u, mPaint);
++
++            mPaint.setColor(0xF0FFFFFF);
++            switch (mIcon) {
++                case CHAT:
++                    mPaint.setStyle(Paint.Style.FILL);
++                    mRect.set(cx - 10 * u, cy - 9 * u, cx + 10 * u, cy + 5 * u);
++                    canvas.drawRect(mRect, mPaint);
++                    mPath.rewind();
++                    mPath.moveTo(cx - 6 * u, cy + 5 * u);
++                    mPath.lineTo(cx - 6 * u, cy + 10 * u);
++                    mPath.lineTo(cx, cy + 5 * u);
++                    mPath.close();
++                    canvas.drawPath(mPath, mPaint);
++                    mPaint.setColor(0xF0303132);
++                    for (int i = -1; i <= 1; i++) canvas.drawRect(cx + (i * 5 - 1.5f) * u, cy - 3.5f * u, cx + (i * 5 + 1.5f) * u, cy - .5f * u, mPaint);
++                    break;
++                case SLASH:
++                    mPaint.setStrokeWidth(3.5f * u);
++                    canvas.drawLine(cx - 5 * u, cy + 10 * u, cx + 5 * u, cy - 10 * u, mPaint);
++                    break;
++                case PAUSE:
++                    mPaint.setStyle(Paint.Style.FILL);
++                    canvas.drawRect(cx - 7 * u, cy - 9 * u, cx - 2 * u, cy + 9 * u, mPaint);
++                    canvas.drawRect(cx + 2 * u, cy - 9 * u, cx + 7 * u, cy + 9 * u, mPaint);
++                    break;
++            }
++        }
++    }
++}
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/DexUtils.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/DexUtils.java
 new file mode 100644
 index 0000000..de64148
@@ -805,10 +1225,10 @@ index 0000000..aaf7694
 +}
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/PackSync.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/PackSync.java
 new file mode 100644
-index 0000000..f8b99c6
+index 0000000..1db0114
 --- /dev/null
 +++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/PackSync.java
-@@ -0,0 +1,379 @@
+@@ -0,0 +1,426 @@
 +package net.kdt.pojavlaunch.shrek;
 +
 +import org.json.JSONArray;
@@ -859,18 +1279,27 @@ index 0000000..f8b99c6
 +            "mods/sodium-", "mods/reeses-sodium-options-", "mods/bbe-", "mods/iris-"
 +    };
 +
++    /** Fournis par l'appli, pas par le pack : les joueurs PC n'en ont pas besoin. */
++    public static final String[] BEDROCK_MODS = {"touchcontroller-0.3.2.jar", "bedrockify-1.11.8.jar", "shrektime-mobile.jar"};
++
++    /** Accès aux mods livrés dans l'appli. */
++    public interface Bundle { InputStream open(String jar) throws IOException; }
++
 +    private static final int CONNECT_TIMEOUT = 15000, READ_TIMEOUT = 60000, THREADS = 4;
 +    private static final String KEEP_PREFIX = "staff-";
 +
 +    private final File mRoot;
 +    private final int mMode;
 +    private final boolean mXaero;
++    private final Bundle mBedrock;
 +    private final Progress mProgress;
 +
-+    public PackSync(File root, int mode, boolean xaero, Progress progress) {
++    /** @param bedrock null pour garder les boutons tactiles classiques */
++    public PackSync(File root, int mode, boolean xaero, Bundle bedrock, Progress progress) {
 +        mRoot = root;
 +        mMode = mode;
 +        mXaero = xaero;
++        mBedrock = mode == ShrekModes.SECOURS ? null : bedrock;
 +        mProgress = progress;
 +    }
 +
@@ -911,6 +1340,7 @@ index 0000000..f8b99c6
 +            writeFile(cache, manifest.toString());
 +        }
 +        removeUnwanted(files, wanted, excluded);
++        if (mBedrock != null) for (String jar : BEDROCK_MODS) installBundled(jar);
 +        if (!offline) writeFile(new File(mRoot, ".installed"), "1");
 +        return manifest.optString("mcVersion", defaultVersion);
 +    }
@@ -1061,12 +1491,28 @@ index 0000000..f8b99c6
 +        }
 +        Set<String> mods = new HashSet<>();
 +        for (Entry e : wanted) if (e.path.startsWith("mods/")) mods.add(new File(e.path).getName());
++        if (mBedrock != null) mods.addAll(Arrays.asList(BEDROCK_MODS));
 +        File[] present = new File(mRoot, "mods").listFiles();
 +        if (present == null) return;
 +        for (File f : present) {
 +            String name = f.getName();
 +            if (name.endsWith(".jar") && !mods.contains(name) && !name.toLowerCase(Locale.ROOT).startsWith(KEEP_PREFIX)) f.delete();
 +        }
++    }
++
++    private void installBundled(String jar) throws IOException {
++        File dest = new File(mRoot, "mods/" + jar), part = new File(mRoot, "mods/" + jar + ".part");
++        ensureDir(dest.getParentFile());
++        try (InputStream in = mBedrock.open(jar)) {
++            if (dest.isFile() && sha1(in).equals(sha1(dest))) return;
++        }
++        try (InputStream in = mBedrock.open(jar); OutputStream out = new FileOutputStream(part)) {
++            byte[] buf = new byte[65536];
++            int n;
++            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
++        }
++        if (dest.exists() && !dest.delete()) throw new IOException("fichier verrouillé : " + jar);
++        if (!part.renameTo(dest)) throw new IOException("écriture impossible : " + jar);
 +    }
 +
 +    // ---------- Réglages adaptés au téléphone ----------
@@ -1083,6 +1529,8 @@ index 0000000..f8b99c6
 +        voice.put("use_natives", "false"); // les bibliothèques fournies sont pour PC ; la version Java marche partout
 +        edit(new File(mRoot, "config/voicechat/voicechat-client.properties"), '=', voice);
 +
++        if (mBedrock != null) tuneForBedrock();
++
 +        File marker = new File(mRoot, ".android-tuned");
 +        if (marker.exists()) return;
 +        Map<String, String> once = new LinkedHashMap<>();
@@ -1098,6 +1546,23 @@ index 0000000..f8b99c6
 +        once.put("mipmapLevels", "2");
 +        once.put("guiScale", "0");
 +        edit(new File(mRoot, "options.txt"), ':', once);
++        writeFile(marker, "1");
++    }
++
++    /** Interface à la bonne taille pour les doigts et saut automatique, comme sur Bedrock. Écrit une seule fois. */
++    private void tuneForBedrock() throws IOException {
++        File marker = new File(mRoot, ".android-bedrock");
++        if (marker.exists()) return;
++        Map<String, String> once = new LinkedHashMap<>();
++        once.put("guiScale", "0");
++        once.put("autoJump", "true");
++        edit(new File(mRoot, "options.txt"), ':', once);
++        File bedrockify = new File(mRoot, "config/bedrockify/bedrockifyClient.json");
++        if (!bedrockify.isFile()) {
++            ensureDir(bedrockify.getParentFile());
++            // pas de pose de blocs « à bout de bras » ni d'arrêt de l'élytre : le serveur pourrait y voir de la triche
++            writeFile(bedrockify, "{\"showPositionHUD\":false,\"reacharound\":false,\"reacharoundMultiplayer\":false,\"elytraStop\":false}");
++        }
 +        writeFile(marker, "1");
 +    }
 +
@@ -1173,12 +1638,14 @@ index 0000000..f8b99c6
 +    }
 +
 +    private static String sha1(File f) throws IOException {
++        try (InputStream in = new FileInputStream(f)) { return sha1(in); }
++    }
++
++    private static String sha1(InputStream in) throws IOException {
 +        MessageDigest d = sha1Digest();
-+        try (InputStream in = new FileInputStream(f)) {
-+            byte[] buf = new byte[65536];
-+            int n;
-+            while ((n = in.read(buf)) != -1) d.update(buf, 0, n);
-+        }
++        byte[] buf = new byte[65536];
++        int n;
++        while ((n = in.read(buf)) != -1) d.update(buf, 0, n);
 +        return hex(d.digest());
 +    }
 +
@@ -1190,10 +1657,10 @@ index 0000000..f8b99c6
 +}
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekBridge.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekBridge.java
 new file mode 100644
-index 0000000..ee81cbd
+index 0000000..625d1d4
 --- /dev/null
 +++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekBridge.java
-@@ -0,0 +1,357 @@
+@@ -0,0 +1,359 @@
 +package net.kdt.pojavlaunch.shrek;
 +
 +import static net.kdt.pojavlaunch.prefs.LauncherPreferences.DEFAULT_PREF;
@@ -1298,6 +1765,7 @@ index 0000000..ee81cbd
 +                    .put("ram", Math.max(2, Math.round(LauncherPreferences.PREF_RAM_ALLOCATION / 1024f)))
 +                    .put("autoConnect", ShrekConfig.isAutoJoin())
 +                    .put("xaero", ShrekConfig.isXaero())
++                    .put("controls", ShrekConfig.isBedrockControls() ? "bedrock" : "classic")
 +                    .put("packProfile", ShrekModes.name(ShrekConfig.getMode())).toString();
 +        } catch (JSONException e) { return "{}"; }
 +    }
@@ -1313,6 +1781,7 @@ index 0000000..ee81cbd
 +            }
 +            if (o.has("autoConnect")) ShrekConfig.setAutoJoin(o.getBoolean("autoConnect"));
 +            if (o.has("xaero")) ShrekConfig.setXaero(o.getBoolean("xaero"));
++            if (o.has("controls")) ShrekConfig.setBedrockControls("bedrock".equals(o.getString("controls")));
 +            if (o.has("packProfile")) ShrekConfig.setMode(ShrekModes.fromName(o.getString("packProfile")));
 +        } catch (JSONException e) { Log.w("ShrekBridge", "Réglages refusés", e); }
 +    }
@@ -1403,8 +1872,8 @@ index 0000000..ee81cbd
 +    private Object run(String name, JSONArray a) throws Exception {
 +        switch (name) {
 +            case "http": return http(a.getJSONObject(0));
-+            case "prepare": ShrekLauncher.prepare(); return null;
-+            case "repair": ShrekLauncher.repair(); return null;
++            case "prepare": ShrekLauncher.prepare(mContext.getAssets()); return null;
++            case "repair": ShrekLauncher.repair(mContext.getAssets()); return null;
 +            case "launch": launch(); return null;
 +            case "loginOffline": return loginOffline(a.getString(0));
 +            case "logout": logout(); return null;
@@ -1553,10 +2022,10 @@ index 0000000..ee81cbd
 +}
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekConfig.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekConfig.java
 new file mode 100644
-index 0000000..59713ef
+index 0000000..f60a982
 --- /dev/null
 +++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekConfig.java
-@@ -0,0 +1,52 @@
+@@ -0,0 +1,57 @@
 +package net.kdt.pojavlaunch.shrek;
 +
 +import static net.kdt.pojavlaunch.prefs.LauncherPreferences.DEFAULT_PREF;
@@ -1587,11 +2056,16 @@ index 0000000..59713ef
 +    private static final String KEY_MODE = "shrek_mode";
 +    private static final String KEY_AUTOJOIN = "shrek_autojoin";
 +    private static final String KEY_XAERO = "shrek_xaero";
++    private static final String KEY_BEDROCK = "shrek_bedrock_controls";
 +    private static final String KEY_ANGLE_SINCE = "shrek_angle_since";
 +
 +    public static int getMode() { return DEFAULT_PREF.getInt(KEY_MODE, ShrekModes.FLUIDE); }
 +    public static boolean isAutoJoin() { return DEFAULT_PREF.getBoolean(KEY_AUTOJOIN, true); }
 +    public static boolean isXaero() { return DEFAULT_PREF.getBoolean(KEY_XAERO, false); }
++
++    /** Commandes façon Bedrock, ou boutons tactiles classiques d'Amethyst. */
++    public static boolean isBedrockControls() { return DEFAULT_PREF.getBoolean(KEY_BEDROCK, true); }
++    public static void setBedrockControls(boolean on) { DEFAULT_PREF.edit().putBoolean(KEY_BEDROCK, on).commit(); }
 +
 +    // commit() et non apply() : le processus du launcher est tué dès que le jeu démarre
 +    public static void setMode(int mode) { DEFAULT_PREF.edit().putInt(KEY_MODE, mode).commit(); }
@@ -1611,11 +2085,13 @@ index 0000000..59713ef
 +}
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekLauncher.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekLauncher.java
 new file mode 100644
-index 0000000..806f065
+index 0000000..932c893
 --- /dev/null
 +++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekLauncher.java
-@@ -0,0 +1,151 @@
+@@ -0,0 +1,154 @@
 +package net.kdt.pojavlaunch.shrek;
++
++import android.content.res.AssetManager;
 +
 +import android.util.Log;
 +
@@ -1689,9 +2165,9 @@ index 0000000..806f065
 +    }
 +
 +    /** Synchronise le pack, installe Fabric et prépare le profil. À appeler hors du fil principal. */
-+    public static synchronized void prepare() throws IOException {
++    public static synchronized void prepare(AssetManager assets) throws IOException {
 +        try {
-+            String mcVersion = sync();
++            String mcVersion = sync(assets);
 +            ProgressLayout.setProgress(ProgressLayout.INSTALL_MODPACK, 100, "Vérification de Fabric…");
 +            String versionId = ensureFabric(mcVersion);
 +            ensureProfile();
@@ -1705,8 +2181,9 @@ index 0000000..806f065
 +        }
 +    }
 +
-+    private static String sync() throws IOException {
++    private static String sync(AssetManager assets) throws IOException {
 +        PackSync sync = new PackSync(ShrekConfig.getRoot(), ShrekConfig.getMode(), ShrekConfig.isXaero(),
++                ShrekConfig.isBedrockControls() ? jar -> assets.open("bedrock/" + jar) : null,
 +                (percent, text) -> ProgressLayout.setProgress(ProgressLayout.INSTALL_MODPACK, percent, text));
 +        String mcVersion = sync.sync(ShrekConfig.MANIFEST_URL, ShrekConfig.MC_VERSION);
 +        sync.tuneForAndroid(ShrekConfig.isS24Ultra() ? 120 : 60);
@@ -1714,9 +2191,9 @@ index 0000000..806f065
 +    }
 +
 +    /** Revérifie chaque fichier du pack et fait retélécharger la description de la version. */
-+    public static synchronized void repair() throws IOException {
++    public static synchronized void repair(AssetManager assets) throws IOException {
 +        try {
-+            sync();
++            sync(assets);
 +            File[] versions = new File(Tools.DIR_HOME_VERSION).listFiles();
 +            if (versions == null) return;
 +            for (File v : versions) {
@@ -1873,6 +2350,49 @@ index 5c7e51d..4fae3ed 100644
 +        if(info.isAdreno() && !PREF_ZINK_PREFER_SYSTEM_DRIVER && !mobileGluesAngle) {
              envMap.put("POJAV_LOAD_TURNIP", "1");
          }
+ 
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/TouchControllerUtils.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/TouchControllerUtils.java
+index 9335f56..b3080ad 100644
+--- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/TouchControllerUtils.java
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/TouchControllerUtils.java
+@@ -89,7 +89,7 @@ public class TouchControllerUtils {
+                         Log.d("TouchController", "Pointer up pointerId is 0");
+                         break;
+                     }
+-                    pointerIdMap.delete(pointerId);
++                    pointerIdMap.delete(motionEvent.getPointerId(i));
+                     proxyClient.removePointer(pointerId);
+                 }
+                 break;
+diff --git a/app_pojavlauncher/src/main/java/org/lwjgl/glfw/CallbackBridge.java b/app_pojavlauncher/src/main/java/org/lwjgl/glfw/CallbackBridge.java
+index df6ec67..a8c1335 100644
+--- a/app_pojavlauncher/src/main/java/org/lwjgl/glfw/CallbackBridge.java
++++ b/app_pojavlauncher/src/main/java/org/lwjgl/glfw/CallbackBridge.java
+@@ -254,6 +254,8 @@ public class CallbackBridge {
+     @Keep
+     public static boolean notifyLauncher(int type, int... action) {
+         switch (type) {
++            case net.kdt.pojavlaunch.shrek.BedrockControls.NOTIFY_TYPE:
++                return net.kdt.pojavlaunch.shrek.BedrockControls.onModMessage(action);
+             case NOTIF_TYPE_SDL:
+                 if (action[0] == ACTION_INIT_LAUNCHER_INTEGRATION) {
+                     try {
+diff --git a/app_pojavlauncher/src/main/jni/input_bridge_v3.c b/app_pojavlauncher/src/main/jni/input_bridge_v3.c
+index 409f72c..ece51cd 100644
+--- a/app_pojavlauncher/src/main/jni/input_bridge_v3.c
++++ b/app_pojavlauncher/src/main/jni/input_bridge_v3.c
+@@ -328,8 +328,11 @@ JNIEXPORT jfloat JNICALL Java_org_lwjgl_glfw_CallbackBridge_nativeGetAndroidDPI(
+ 
+ JNIEXPORT jboolean JNICALL Java_org_lwjgl_glfw_CallbackBridge_nativeNotifyLauncher(JNIEnv* env, __attribute__((unused)) jclass clazz, jint type, jintArray action) {
+     TRY_ATTACH_ENV(dvm_env, pojav_environ->dalvikJavaVMPtr, "nativeNotifyLauncher failed!\n",);
++    jintArray dvm_action = convertIntArrayJVM(env, dvm_env, action);
+     jboolean result = (*dvm_env)->CallStaticBooleanMethod(dvm_env, pojav_environ->bridgeClazz,
+-                                                      pojav_environ->method_notifyLauncher, type, convertIntArrayJVM(env, dvm_env, action));
++                                                      pojav_environ->method_notifyLauncher, type, dvm_action);
++    // the game thread stays attached: local references would pile up
++    (*dvm_env)->DeleteLocalRef(dvm_env, dvm_action);
+     return result;
+ }
  
 diff --git a/app_pojavlauncher/src/main/res/drawable/shrek_play_background.xml b/app_pojavlauncher/src/main/res/drawable/shrek_play_background.xml
 new file mode 100644

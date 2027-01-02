@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Construit le launcher Android ShrekTime : Amethyst (commit fixé) + nos modifications (shrektime.patch).
-# Il faut : JDK 21, ANDROID_HOME (SDK 37, NDK 27.3.13750724), un accès à dl.google.com et jitpack.io.
+# Il faut : JDK 21, JDK 25 (JAVA25_HOME, pour le mod ShrekTime Mobile), ANDROID_HOME (SDK 37, NDK 27.3.13750724), un accès à dl.google.com et jitpack.io.
 # Signature : SHREK_KEYSTORE (chemin du .jks, alias « shrektime ») et SHREK_KEYSTORE_PASSWORD ; sinon clé de test.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -24,5 +24,11 @@ if [ -z "$PC_SETUP" ]; then
   [ -f "$PC_SETUP" ] || curl -fL --retry 3 -o "$PC_SETUP" "https://github.com/TEQIH3/shrektime-pack/releases/download/v$PC_VERSION/ShrekTime-Launcher-Setup-$PC_VERSION.exe"
 fi
 python3 "$HERE/ui/prepare_ui.py" "$PC_SETUP" app_pojavlauncher/src/main/assets/shrekui
+# Commandes façon Bedrock : TouchController, BedrockIfy et notre mod, livrés dans l'appli
+ASSETS=app_pojavlauncher/src/main/assets/bedrock
+python3 "$HERE/mod/fetch_deps.py" "$WORK/mod-deps"
+mkdir -p "$ASSETS"
+cp "$WORK"/mod-deps/bedrock/*.jar "$ASSETS/"
+bash "$HERE/mod/build.sh" "$WORK/mod-deps/client.jar" "$WORK/mod-deps/libs" "$WORK/mod-deps/mods" "$PWD/$ASSETS/shrektime-mobile.jar"
 ./gradlew --no-daemon :app_pojavlauncher:assembleRelease
 ls -l app_pojavlauncher/build/outputs/apk/release/*.apk

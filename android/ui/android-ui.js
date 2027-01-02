@@ -17,11 +17,20 @@
   wrap.append(el("span", "", "Version du modpack"), sel, note);
   $("performance").closest("label").after(wrap);
   sel.addEventListener("change", () => window.api.saveSettings({ packProfile: sel.value }));
-  $("btn-settings").addEventListener("click", async () => { sel.value = (await window.api.info()).settings.packProfile; });
+
+  // commandes pendant le jeu
+  const cWrap = el("label", "field"), cSel = el("select");
+  cSel.id = "controls";
+  for (const [v, t] of [["bedrock", "Comme sur Bedrock (conseillées)"], ["classic", "Boutons classiques, à placer soi-même"]]) { const o = el("option", "", t); o.value = v; cSel.append(o); }
+  cWrap.append(el("span", "", "Commandes tactiles"), cSel, el("small", "muted", "Avec une manette, l'interface se réduit toute seule."));
+  wrap.after(cWrap);
+  cSel.addEventListener("change", () => window.api.saveSettings({ controls: cSel.value }));
+
+  $("btn-settings").addEventListener("click", async () => { const s = (await window.api.info()).settings; sel.value = s.packProfile; cSel.value = s.controls; });
 
   // commandes tactiles, manette et moteur de rendu : écrans de l'appli
   const tools = el("div", "row tools android-tools");
-  for (const [screen, label] of [["controls", "Boutons tactiles"], ["gamepad", "Manette"], ["advanced", "Réglages avancés"], ["renderer", "Moteur de rendu"], ["log", "Partager le journal"]]) {
+  for (const [screen, label] of [["controls", "Boutons classiques"], ["gamepad", "Manette"], ["advanced", "Réglages avancés"], ["renderer", "Moteur de rendu"], ["log", "Partager le journal"]]) {
     const b = el("button", "", label); b.type = "button"; b.addEventListener("click", () => N.open(screen)); tools.append(b);
   }
   const trouble = [...$("settings").querySelectorAll("h3")].find((h) => h.textContent === "Dépannage");

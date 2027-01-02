@@ -53,7 +53,7 @@
 
   // ---------- Réglages ----------
   // Mémoire, connexion directe, Xaero et version du modpack sont gardés par l'appli ; le reste dans settings.json
-  const FILE = "/data/settings.json", NATIVE = ["ram", "autoConnect", "xaero", "packProfile"];
+  const FILE = "/data/settings.json", NATIVE = ["ram", "autoConnect", "xaero", "packProfile", "controls"];
   const loadSettings = () => ({ performance: false, perfBackup: null, pseudo: "", hideOnLaunch: true, notifications: false, background: false, discordPresence: false, ...parse(N.fsRead(FILE), {}), ...parse(N.prefs(), {}) });
   function saveSettings(patch) {
     const s = { ...loadSettings(), ...patch }, keep = {};

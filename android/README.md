@@ -11,4 +11,12 @@ Basé sur [Angel Aura Amethyst](https://github.com/AngelAuraMC/Amethyst-Android)
   Crash Assistant, Ixeris, Cubes Without Borders, Dynamic FPS, ImmediatelyFast (liste dans `PackSync.java`).
 - Versions du modpack : Légère (par défaut, Sodium + profil `lite`), Complète (tous les mods visuels sans shaders), Secours (sans Sodium).
 - Clés facultatives du manifest : `mcVersion`, et un profil avec `"activateWhen": {"android": true}`.
+- Commandes façon Bedrock (par défaut, sauf en mode Secours ; « Boutons classiques » dans les réglages pour revenir à ceux
+  d'Amethyst). Trois mods livrés dans l'appli, pas dans le pack : rien ne change sur PC.
+  - `mod/` : ShrekTime Mobile, notre mod (LGPLv3). Menus, tchat et inventaires à gros boutons, raccourcis de commandes
+    partagés avec QCommand, interface réduite avec une manette. `BedrockControls.java`, côté appli, lui dit si le joueur
+    utilise ses doigts, une manette ou un clavier et une souris.
+  - [TouchController](https://github.com/TouchController/TouchController) 0.3.2 (LGPLv3), non modifié.
+  - [BedrockIfy](https://github.com/juancarloscp52/BedrockIfy) 1.11.8 (GPLv3), non modifié.
+  - Essai sur PC : `-Dshrektime.mode.file=<fichier>`, le fichier contient `TOUCH`, `GAMEPAD` ou `DESKTOP`.
 - Samsung DeX : plein écran, boutons tactiles cachés avec un clavier, le jeu survit au branchement de l'écran.
