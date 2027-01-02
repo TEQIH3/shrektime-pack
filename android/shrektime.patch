@@ -1,5 +1,5 @@
 diff --git a/app_pojavlauncher/build.gradle b/app_pojavlauncher/build.gradle
-index 11a696b..729a783 100644
+index 11a696b..9a6dc44 100644
 --- a/app_pojavlauncher/build.gradle
 +++ b/app_pojavlauncher/build.gradle
 @@ -86,10 +86,10 @@ android {
@@ -27,8 +27,8 @@ index 11a696b..729a783 100644
          targetSdkVersion 34
 -        versionCode 10000000
 -        versionName getVersionName()
-+        versionCode 7
-+        versionName "0.1.6"
++        versionCode 8
++        versionName "0.1.7"
          multiDexEnabled true //important
          resValue 'string', 'curseforge_api_key', getCFApiKey()
          externalNativeBuild {
@@ -73,7 +73,7 @@ index 11a696b..729a783 100644
          gplay {
              initWith release
 diff --git a/app_pojavlauncher/src/main/AndroidManifest.xml b/app_pojavlauncher/src/main/AndroidManifest.xml
-index 296fb5a..f967fca 100644
+index 296fb5a..34c2cbb 100644
 --- a/app_pojavlauncher/src/main/AndroidManifest.xml
 +++ b/app_pojavlauncher/src/main/AndroidManifest.xml
 @@ -10,6 +10,11 @@
@@ -88,7 +88,18 @@ index 296fb5a..f967fca 100644
      <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
      <uses-permission
          android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-@@ -39,6 +44,11 @@
+@@ -24,6 +29,10 @@
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+     <uses-permission android:name="android.permission.VIBRATE" />
++    <!-- ShrekTime : mise à jour de l'appli par elle-même, notifications après un redémarrage -->
++    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
++    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
++    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+     <meta-data android:name="android.game_mode_config"
+         android:resource="@xml/game_mode_config" />
+     <application
+@@ -39,6 +48,11 @@
          android:process=":launcher"
          android:resizeableActivity="true"
          android:theme="@style/AppTheme">
@@ -100,7 +111,7 @@ index 296fb5a..f967fca 100644
          <activity
              android:name=".MissingStorageActivity"
              android:exported="false" />
-@@ -61,6 +71,7 @@
+@@ -61,6 +75,7 @@
          <activity
              android:name=".LauncherActivity"
              android:label="@string/app_short_name"
@@ -108,7 +119,7 @@ index 296fb5a..f967fca 100644
              android:windowSoftInputMode="adjustResize"/>
          <activity
              android:name=".ImportControlActivity"
-@@ -111,7 +122,7 @@
+@@ -111,7 +126,7 @@
          </activity>
          <activity
              android:name=".MainActivity"
@@ -117,6 +128,29 @@ index 296fb5a..f967fca 100644
              android:launchMode="singleTop"
              android:process=":game"
              android:windowSoftInputMode="adjustResize"
+@@ -128,6 +143,22 @@
+             </intent-filter>
+         </provider>
+ 
++        <receiver
++            android:name=".shrek.ShrekNotifier"
++            android:exported="false"
++            android:process=":notify">
++            <intent-filter>
++                <action android:name="android.intent.action.BOOT_COMPLETED" />
++                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
++            </intent-filter>
++        </receiver>
++        <activity
++            android:name=".shrek.ShrekOpenActivity"
++            android:excludeFromRecents="true"
++            android:exported="false"
++            android:taskAffinity=""
++            android:theme="@android:style/Theme.NoDisplay" />
++
+         <service android:name=".services.ProgressService"
+             android:foregroundServiceType="dataSync"/>
+         <service android:name=".services.GameService" android:process=":game"
 diff --git a/app_pojavlauncher/src/main/java/com/kdt/mcgui/ProgressLayout.java b/app_pojavlauncher/src/main/java/com/kdt/mcgui/ProgressLayout.java
 index 48de93e..7effc02 100644
 --- a/app_pojavlauncher/src/main/java/com/kdt/mcgui/ProgressLayout.java
@@ -409,10 +443,21 @@ index 44f29bd..9e46e71 100644
          if (CallbackBridge.sGamepadDirectInput) {
              mGamepadHandler = new DirectGamepad();
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PojavApplication.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PojavApplication.java
-index 6a49727..961bac3 100644
+index 6a49727..9c77974 100644
 --- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PojavApplication.java
 +++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PojavApplication.java
-@@ -39,7 +39,7 @@ public class PojavApplication extends Application {
+@@ -30,6 +30,10 @@ public class PojavApplication extends Application {
+ 	
+ 	@Override
+ 	public void onCreate() {
++		if (isNotifyProcess()) { // ShrekTime : notifications, rien du jeu n'y est utile
++			super.onCreate();
++			return;
++		}
+ 		ContextExecutor.setApplication(this);
+ 		Thread.setDefaultUncaughtExceptionHandler((thread, th) -> {
+ 			boolean storagePermAllowed = (Build.VERSION.SDK_INT < 23 || Build.VERSION.SDK_INT >= 29 ||
+@@ -39,7 +43,7 @@ public class PojavApplication extends Application {
  				// Write to file, since some devices may not able to show error
  				FileUtils.ensureParentDirectory(crashFile);
  				PrintStream crashStream = new PrintStream(crashFile);
@@ -421,6 +466,38 @@ index 6a49727..961bac3 100644
  				crashStream.append(" - Time: ").append(DateFormat.getDateTimeInstance().format(new Date())).append("\n");
  				crashStream.append(" - Device: ").append(Build.PRODUCT).append(" ").append(Build.MODEL).append("\n");
  				crashStream.append(" - Android version: ").append(Build.VERSION.RELEASE).append("\n");
+@@ -84,6 +88,15 @@ public class PojavApplication extends Application {
+ 		}
+ 	}
+ 
++	private static boolean isNotifyProcess() {
++		try (BufferedReader r = new BufferedReader(new FileReader("/proc/self/cmdline"))) {
++			String name = r.readLine();
++			return name != null && name.trim().endsWith(":notify");
++		} catch (IOException e) {
++			return false;
++		}
++	}
++
+ 	@Override
+ 	public void onTerminate() {
+ 		super.onTerminate();
+@@ -92,12 +105,14 @@ public class PojavApplication extends Application {
+ 
+ 	@Override
+     protected void attachBaseContext(Context base) {
+-        super.attachBaseContext(LocaleUtils.setLocale(base));
++        // ShrekTime : Android refuse un contexte emballé pour livrer un message (alarme, démarrage) à l'appli
++        super.attachBaseContext(isNotifyProcess() ? base : LocaleUtils.setLocale(base));
+     }
+ 
+     @Override
+     public void onConfigurationChanged(Configuration newConfig) {
+         super.onConfigurationChanged(newConfig);
++        if (isNotifyProcess()) return;
+         LocaleUtils.setLocale(this);
+     }
+ }
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/Tools.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/Tools.java
 index bf198fa..72bb187 100644
 --- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/Tools.java
@@ -565,10 +642,10 @@ index e4e2e5d..86a00e3 100644
          view.findViewById(R.id.login_button).setOnClickListener(v -> {
              if(!checkEditText()) {
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/MainMenuFragment.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/MainMenuFragment.java
-index 19bb36b..cabf8b9 100644
+index 19bb36b..992e06d 100644
 --- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/MainMenuFragment.java
 +++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/MainMenuFragment.java
-@@ -1,127 +1,263 @@
+@@ -1,127 +1,264 @@
  package net.kdt.pojavlaunch.fragments;
  
 -import static net.kdt.pojavlaunch.Tools.dialogOnUiThread;
@@ -662,6 +739,7 @@ index 19bb36b..cabf8b9 100644
 +    @SuppressLint("SetJavaScriptEnabled")
 +    @Override
 +    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
++        if (net.kdt.pojavlaunch.BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true);
 +        mWeb = new WebView(requireActivity());
 +        mWeb.setBackgroundColor(Color.rgb(12, 18, 11));
 +        mWeb.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -780,7 +858,7 @@ index 19bb36b..cabf8b9 100644
 +    }
  
 +    @Override
-+    public void onResume() { super.onResume(); mWeb.onResume(); }
++    public void onResume() { super.onResume(); mWeb.onResume(); script("window.__shrek&&__shrek.today()"); }
  
 -        mNewsButton.setOnLongClickListener((v)->{
 -            Tools.swapFragment(requireActivity(), GamepadMapperFragment.class, GamepadMapperFragment.TAG, null);
@@ -1324,7 +1402,7 @@ index 0000000..aaf7694
 +}
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/PackSync.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/PackSync.java
 new file mode 100644
-index 0000000..1db0114
+index 0000000..f74bb93
 --- /dev/null
 +++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/PackSync.java
 @@ -0,0 +1,426 @@
@@ -1708,7 +1786,7 @@ index 0000000..1db0114
 +        }
 +    }
 +
-+    private static String readAll(InputStream in) throws IOException {
++    static String readAll(InputStream in) throws IOException {
 +        ByteArrayOutputStream out = new ByteArrayOutputStream();
 +        byte[] buf = new byte[16384];
 +        int n;
@@ -1748,7 +1826,7 @@ index 0000000..1db0114
 +        return hex(d.digest());
 +    }
 +
-+    private static String hex(byte[] bytes) {
++    static String hex(byte[] bytes) {
 +        StringBuilder sb = new StringBuilder();
 +        for (byte b : bytes) sb.append(String.format("%02x", b));
 +        return sb.toString();
@@ -1756,14 +1834,15 @@ index 0000000..1db0114
 +}
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekBridge.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekBridge.java
 new file mode 100644
-index 0000000..625d1d4
+index 0000000..ca69a38
 --- /dev/null
 +++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekBridge.java
-@@ -0,0 +1,359 @@
+@@ -0,0 +1,383 @@
 +package net.kdt.pojavlaunch.shrek;
 +
 +import static net.kdt.pojavlaunch.prefs.LauncherPreferences.DEFAULT_PREF;
 +
++import android.Manifest;
 +import android.content.ClipData;
 +import android.content.ClipboardManager;
 +import android.content.Context;
@@ -1772,16 +1851,19 @@ index 0000000..625d1d4
 +import android.graphics.BitmapFactory;
 +import android.net.Uri;
 +import android.os.Build;
++import android.provider.Settings;
 +import android.util.Base64;
 +import android.util.Log;
 +import android.webkit.JavascriptInterface;
 +
++import androidx.core.app.NotificationManagerCompat;
 +import androidx.fragment.app.FragmentActivity;
 +
 +import com.kdt.mcgui.ProgressLayout;
 +import com.kdt.mcgui.mcAccountSpinner;
 +
 +import net.kdt.pojavlaunch.BuildConfig;
++import net.kdt.pojavlaunch.LauncherActivity;
 +import net.kdt.pojavlaunch.PojavApplication;
 +import net.kdt.pojavlaunch.PojavProfile;
 +import net.kdt.pojavlaunch.R;
@@ -1841,6 +1923,8 @@ index 0000000..625d1d4
 +    @JavascriptInterface public String version() { return BuildConfig.VERSION_NAME; }
 +    @JavascriptInterface public String viewSize() { return mPage.viewSize(); }
 +    @JavascriptInterface public void open(String screen) { Tools.runOnUiThread(() -> mPage.open(screen)); }
++    /** Vrai une seule fois après un clic sur une notification. */
++    @JavascriptInterface public boolean takeToday() { return ShrekOpenActivity.takeToday(); }
 +    @JavascriptInterface public boolean loginPending() { return ShrekLogin.isPending(); }
 +    /** Plus grande mémoire proposée, en Go : la moitié du téléphone, le reste sert à Android et à l'affichage. */
 +    @JavascriptInterface public int maxRam() { return Math.max(2, Math.round(Tools.getTotalDeviceMemory(mContext) / 1024f / 2f)); }
@@ -1978,6 +2062,10 @@ index 0000000..625d1d4
 +            case "logout": logout(); return null;
 +            case "image": return image(resolve(a.getString(0), false), a.getInt(1));
 +            case "copyReport": return copyReport(a.getJSONObject(0));
++            case "notifySync": ShrekNotifier.sync(mContext); return null;
++            case "notifyAllow": return allowNotifications();
++            case "updateCheck": ShrekUpdater.check(mContext, state -> emit("update", state)); return null;
++            case "updateGo": ShrekUpdater.go(mContext); return null;
 +            case "copyText": copy(a.getString(0)); return true;
 +            case "openLink": return openLink(a.getString(0));
 +            case "openFolder": {
@@ -2067,6 +2155,20 @@ index 0000000..625d1d4
 +        ProgressLayout.clearProgress(ProgressLayout.INSTALL_MODPACK);
 +        // le jeu ne démarre que si aucune autre tâche (installation des composants…) n'est en cours
 +        ProgressKeeper.waitUntilDone(() -> Tools.runOnUiThread(() -> ExtraCore.setValue(ExtraConstants.LAUNCH_GAME, true)));
++    }
++
++    /** Demande l'autorisation, ou ouvre les réglages d'Android si le joueur l'a déjà refusée. */
++    private boolean allowNotifications() {
++        if (NotificationManagerCompat.from(mContext).areNotificationsEnabled()) return true;
++        ui(() -> {
++            FragmentActivity a = mPage.activity();
++            if (Build.VERSION.SDK_INT >= 33 && a instanceof LauncherActivity && a.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
++                ((LauncherActivity) a).askForNotificationPermission(null);
++            } else if (Build.VERSION.SDK_INT >= 26) {
++                a.startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, a.getPackageName()));
++            }
++        });
++        return false;
 +    }
 +
 +    private boolean openLink(String url) {
@@ -2401,6 +2503,591 @@ index 0000000..3f8c05f
 +    /** Noms utilisés par les écrans (« full » et « lite » viennent du launcher PC). */
 +    public static String name(int mode) { return mode == BEAU ? "full" : mode == SECOURS ? "secours" : "lite"; }
 +    public static int fromName(String name) { return "full".equals(name) ? BEAU : "secours".equals(name) ? SECOURS : FLUIDE; }
++}
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekNotifier.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekNotifier.java
+new file mode 100644
+index 0000000..1b13986
+--- /dev/null
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekNotifier.java
+@@ -0,0 +1,296 @@
++package net.kdt.pojavlaunch.shrek;
++
++import android.app.ActivityManager;
++import android.app.AlarmManager;
++import android.app.NotificationChannel;
++import android.app.NotificationManager;
++import android.app.PendingIntent;
++import android.content.BroadcastReceiver;
++import android.content.Context;
++import android.content.Intent;
++import android.os.Build;
++import android.util.Log;
++
++import androidx.core.app.NotificationCompat;
++import androidx.core.app.NotificationManagerCompat;
++
++import net.kdt.pojavlaunch.BuildConfig;
++import net.kdt.pojavlaunch.R;
++
++import org.json.JSONArray;
++import org.json.JSONException;
++import org.json.JSONObject;
++
++import java.io.File;
++import java.io.IOException;
++import java.net.HttpURLConnection;
++import java.net.URL;
++import java.text.SimpleDateFormat;
++import java.util.ArrayList;
++import java.util.Calendar;
++import java.util.Date;
++import java.util.LinkedHashSet;
++import java.util.List;
++import java.util.Locale;
++import java.util.Set;
++
++/**
++ * Notifications, launcher ouvert ou fermé : mêmes annonces que notifier.js du launcher PC, chacune une seule fois.
++ * Le téléphone n'aime pas les appli qui tournent en continu : on se réveille au bon moment, et de temps en temps pour relire l'activité.
++ * Tourne dans son propre processus, léger (:notify). Les réglages et le jeton sont les fichiers écrits par android-bridge.js.
++ */
++public class ShrekNotifier extends BroadcastReceiver {
++    static final String CHECK = "fr.shrektime.launcher.CHECK";
++    private static final String TAG = "ShrekNotifier", API = "https://shrektime.fr/launcher/api/activity";
++    private static final String CHANNEL = "shrektime", CHANNEL_UPDATE = "shrektime_update";
++    private static final long MINUTE = 60_000, SOON = 15 * MINUTE, REFRESH = 60 * MINUTE, UPDATE_EVERY = 6 * 60 * MINUTE;
++    private static final int KEEP = 200, NIGHT_START = 23, NIGHT_END = 9;
++    private static final int ID_ME = 7001, ID_UPDATE = 7002, ID_EVENT = 7100;
++
++    /** Vérifie maintenant, par exemple après un changement de réglage. */
++    public static void sync(Context context) {
++        context.sendBroadcast(new Intent(context, ShrekNotifier.class).setAction(CHECK));
++    }
++
++    @Override
++    public void onReceive(Context context, Intent intent) {
++        PendingResult result = goAsync();
++        Context app = context.getApplicationContext();
++        String action = intent.getAction();
++        new Thread(() -> {
++            try {
++                if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) afterUpdate(app);
++                check(app);
++            } catch (Throwable t) {
++                Log.w(TAG, "Vérification", t);
++            } finally { result.finish(); }
++        }, TAG).start();
++    }
++
++    // ---------- Vérification ----------
++
++    private static synchronized void check(Context context) throws JSONException {
++        File dir = new File(context.getFilesDir(), "shrekui");
++        JSONObject settings = read(new File(dir, "settings.json"));
++        PendingIntent alarm = PendingIntent.getBroadcast(context, 0, new Intent(context, ShrekNotifier.class).setAction(CHECK), flags());
++        AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
++        if (!settings.optBoolean("notifications", true)) {
++            alarms.cancel(alarm);
++            return;
++        }
++
++        long now = System.currentTimeMillis(), nightEnd = settings.optBoolean("night", false) ? 0 : nightEnd(now);
++        File file = new File(dir, "notify.json");
++        JSONObject state = read(file);
++        boolean busy = isGameRunning(context); // en jeu, le serveur prévient déjà
++        if (nightEnd == 0) {
++            boolean fresh = false;
++            try {
++                JSONObject a = new JSONObject(get(API, token(dir)));
++                if (a.optJSONArray("next") != null) {
++                    state.put("activity", a).put("at", now);
++                    fresh = true;
++                }
++            } catch (IOException | JSONException e) { Log.i(TAG, "Activité indisponible : " + e.getMessage()); }
++
++            if (!busy && allowed(context)) {
++                Set<String> seen = new LinkedHashSet<>();
++                JSONArray old = state.optJSONArray("seen");
++                for (int i = 0; old != null && i < old.length(); i++) seen.add(old.optString(i));
++                JSONObject a = state.optJSONObject("activity");
++                // sans réponse du serveur, on n'annonce que ce qu'on attendait : le reste a pu changer
++                if (a != null) for (Notice n : pending(a, seen, now, fresh ? 0 : state.optLong("at"), fresh)) {
++                    show(context, n);
++                    seen.addAll(n.keys);
++                }
++                List<String> last = new ArrayList<>(seen);
++                state.put("seen", new JSONArray(last.subList(Math.max(0, last.size() - KEEP), last.size())));
++                checkUpdate(context, state, now);
++            }
++            try {
++                PackSync.ensureDir(dir);
++                PackSync.writeFile(file, state.toString());
++            } catch (IOException e) { Log.w(TAG, "Écriture", e); }
++        }
++
++        long due = Long.MAX_VALUE;
++        JSONObject a = state.optJSONObject("activity");
++        if (a != null) for (long t : moments(a)) if (t > now) due = Math.min(due, t);
++        long at = Math.min(due, now + REFRESH);
++        if (nightEnd > 0) at = Math.max(at, nightEnd);
++        // une simple relecture ne réveille pas le téléphone
++        if (Build.VERSION.SDK_INT >= 23 && at == due) alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm);
++        else alarms.set(at == due ? AlarmManager.RTC_WAKEUP : AlarmManager.RTC, at, alarm);
++        Log.i(TAG, "Prochaine vérification : " + new Date(at) + (at == due ? " (annonce)" : ""));
++    }
++
++    private static final class Notice {
++        final List<String> keys = new ArrayList<>();
++        String title = "ShrekTime", body;
++        int id = ID_ME;
++        long timeout;
++    }
++
++    /** Reprend pending() de notifier.js. since : on ignore ce qui était déjà passé à ce moment-là. */
++    private static List<Notice> pending(JSONObject a, Set<String> seen, long now, long since, boolean fresh) {
++        List<Notice> out = new ArrayList<>();
++        for (JSONObject e : list(a, "next")) {
++            long at = (long) e.optDouble("at", 0), left = at - now;
++            String name = text(e, "name"), key = "event:" + name + ":" + at;
++            if (left <= 0 || left > SOON || seen.contains(key)) continue;
++            long min = Math.max(1, Math.round(left / (double) MINUTE));
++            Notice n = new Notice();
++            n.keys.add(key);
++            n.title = name;
++            n.body = "Ça commence dans " + min + (min > 1 ? " minutes" : " minute") + " sur ShrekTime.";
++            n.id = ID_EVENT + (key.hashCode() & 0xfff);
++            n.timeout = left + 10 * MINUTE;
++            out.add(n);
++        }
++        JSONObject daily = a.optJSONObject("daily");
++        if (!a.optBoolean("linked") || daily == null) return out;
++
++        Notice me = new Notice();
++        List<String> lines = new ArrayList<>();
++        long at = (long) daily.optDouble("at", 0);
++        if (at > since && at <= now && at > 0 && !seen.contains("daily:" + at)) {
++            me.keys.add("daily:" + at);
++            lines.add("Ta récompense du jour est prête : /rewards en jeu.");
++        }
++        StringBuilder sites = new StringBuilder();
++        for (JSONObject v : list(a, "votes")) {
++            long t = (long) v.optDouble("at", 0);
++            String key = "vote:" + text(v, "name") + ":" + t;
++            if (t <= 0 || t <= since || t > now || seen.contains(key)) continue; // jamais voté : on n'insiste pas
++            me.keys.add(key);
++            sites.append(sites.length() > 0 ? " et " : "").append(text(v, "name"));
++        }
++        if (sites.length() > 0) lines.add("Tu peux voter sur " + sites + ".");
++        int box = a.optInt("pending", 0);
++        String day = "box:" + new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date(now));
++        if (fresh && box > 0 && !seen.contains(day)) {
++            me.keys.add(day);
++            lines.add(box + (box > 1 ? " achats" : " achat") + " à récupérer : /launcher shop en jeu.");
++        }
++        if (!lines.isEmpty()) {
++            me.body = android.text.TextUtils.join("\n", lines);
++            out.add(me);
++        }
++        return out;
++    }
++
++    /** Moments où il y aura quelque chose à annoncer. */
++    private static List<Long> moments(JSONObject a) {
++        List<Long> out = new ArrayList<>();
++        for (JSONObject e : list(a, "next")) out.add((long) e.optDouble("at", 0) - SOON);
++        JSONObject daily = a.optJSONObject("daily");
++        if (!a.optBoolean("linked") || daily == null) return out;
++        out.add((long) daily.optDouble("at", 0));
++        for (JSONObject v : list(a, "votes")) out.add((long) v.optDouble("at", 0));
++        return out;
++    }
++
++    /** Fin de la nuit en cours, ou 0 en journée : pas de notification entre 23 h et 9 h, comme sur le site. */
++    private static long nightEnd(long now) {
++        Calendar c = Calendar.getInstance();
++        c.setTimeInMillis(now);
++        int hour = c.get(Calendar.HOUR_OF_DAY);
++        if (hour >= NIGHT_END && hour < NIGHT_START) return 0;
++        if (hour >= NIGHT_START) c.add(Calendar.DAY_OF_MONTH, 1);
++        c.set(Calendar.HOUR_OF_DAY, NIGHT_END);
++        c.set(Calendar.MINUTE, 0);
++        c.set(Calendar.SECOND, 0);
++        return c.getTimeInMillis();
++    }
++
++    // ---------- Nouvelle version du launcher ----------
++
++    private static void checkUpdate(Context context, JSONObject state, long now) throws JSONException {
++        if (now - state.optLong("updateAt") < UPDATE_EVERY && now >= state.optLong("updateAt")) return;
++        try {
++            ShrekUpdater.Release r = ShrekUpdater.latest(context);
++            state.put("updateAt", now);
++            if (r == null || r.code <= state.optInt("updateSeen")) return;
++            Notice n = new Notice();
++            n.id = ID_UPDATE;
++            n.title = "Nouvelle version du launcher";
++            n.body = "La version " + r.version + " est disponible. Touche pour l'installer.";
++            show(context, n);
++            state.put("updateSeen", r.code);
++        } catch (IOException | JSONException e) { Log.i(TAG, "Mise à jour : " + e.getMessage()); }
++    }
++
++    /** L'appli s'est fermée pendant son installation : on propose de la rouvrir. */
++    private static void afterUpdate(Context context) {
++        if (!ShrekUpdater.consumeInstalling(context) || !allowed(context)) return;
++        Notice n = new Notice();
++        n.id = ID_UPDATE;
++        n.title = "Launcher mis à jour";
++        n.body = "La version " + BuildConfig.VERSION_NAME + " est installée. Touche pour l'ouvrir.";
++        show(context, n);
++    }
++
++    // ---------- Outils ----------
++
++    static boolean isGameRunning(Context context) {
++        List<ActivityManager.RunningAppProcessInfo> all = ((ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE)).getRunningAppProcesses();
++        if (all != null) for (ActivityManager.RunningAppProcessInfo p : all) if (p.processName.equals(context.getPackageName() + ":game")) return true;
++        return false;
++    }
++
++    private static boolean allowed(Context context) { return NotificationManagerCompat.from(context).areNotificationsEnabled(); }
++
++    private static int flags() { return PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0); }
++
++    private static void show(Context context, Notice n) {
++        NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
++        String channel = n.id == ID_UPDATE ? CHANNEL_UPDATE : CHANNEL;
++        if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(new NotificationChannel(channel,
++                n.id == ID_UPDATE ? "Mises à jour du launcher" : "Événements, votes et récompenses", NotificationManager.IMPORTANCE_DEFAULT));
++        Intent open = new Intent(context, ShrekOpenActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++        open.putExtra(ShrekOpenActivity.TODAY, n.id != ID_UPDATE);
++        NotificationCompat.Builder b = new NotificationCompat.Builder(context, channel)
++                .setSmallIcon(R.drawable.notif_icon).setColor(0xFFC81E1E)
++                .setContentTitle(n.title).setContentText(n.body)
++                .setStyle(new NotificationCompat.BigTextStyle().bigText(n.body))
++                .setContentIntent(PendingIntent.getActivity(context, n.id == ID_UPDATE ? 1 : 0, open, flags()))
++                .setAutoCancel(true);
++        if (n.timeout > 0) b.setTimeoutAfter(n.timeout);
++        manager.notify(n.id, b.build());
++    }
++
++    private static JSONObject read(File f) {
++        try { return new JSONObject(PackSync.readFile(f)); } catch (IOException | JSONException e) { return new JSONObject(); }
++    }
++
++    /** Jeton du compte lié (pluginapi.js) ; sans lui, seuls les événements sont annoncés. */
++    private static String token(File dir) {
++        JSONObject link = read(new File(dir, "link.json"));
++        return link.optBoolean("enc") ? "" : link.optString("data");
++    }
++
++    private static String get(String url, String token) throws IOException {
++        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
++        try {
++            c.setConnectTimeout(6000);
++            c.setReadTimeout(6000);
++            c.setUseCaches(false);
++            c.setRequestProperty("User-Agent", "ShrekTimeLauncher-Android");
++            if (!token.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + token);
++            if (c.getResponseCode() != 200) throw new IOException("code " + c.getResponseCode());
++            return PackSync.readAll(c.getInputStream());
++        } finally { c.disconnect(); }
++    }
++
++    private static List<JSONObject> list(JSONObject o, String key) {
++        List<JSONObject> out = new ArrayList<>();
++        JSONArray a = o.optJSONArray(key);
++        for (int i = 0; a != null && i < Math.min(8, a.length()); i++) if (a.optJSONObject(i) != null) out.add(a.optJSONObject(i));
++        return out;
++    }
++
++    private static String text(JSONObject o, String key) {
++        String s = o.optString(key);
++        return s.length() > 80 ? s.substring(0, 80) : s;
++    }
++}
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekOpenActivity.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekOpenActivity.java
+new file mode 100644
+index 0000000..69ac988
+--- /dev/null
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekOpenActivity.java
+@@ -0,0 +1,27 @@
++package net.kdt.pojavlaunch.shrek;
++
++import android.app.Activity;
++import android.content.Intent;
++import android.os.Bundle;
++
++/** Clic sur une notification : ramène le launcher (ou le jeu en cours) au premier plan, puis disparaît. */
++public class ShrekOpenActivity extends Activity {
++    static final String TODAY = "today";
++    private static volatile boolean sToday;
++
++    /** Faut-il montrer « Aujourd'hui sur ShrekTime » ? Vrai une seule fois par clic. */
++    static boolean takeToday() {
++        boolean t = sToday;
++        sToday = false;
++        return t;
++    }
++
++    @Override
++    protected void onCreate(Bundle state) {
++        super.onCreate(state);
++        sToday = getIntent().getBooleanExtra(TODAY, false);
++        Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
++        if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
++        finish();
++    }
++}
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekUpdater.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekUpdater.java
+new file mode 100644
+index 0000000..9c7c144
+--- /dev/null
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/ShrekUpdater.java
+@@ -0,0 +1,244 @@
++package net.kdt.pojavlaunch.shrek;
++
++import android.app.PendingIntent;
++import android.content.BroadcastReceiver;
++import android.content.Context;
++import android.content.Intent;
++import android.content.IntentFilter;
++import android.content.pm.PackageInstaller;
++import android.net.ConnectivityManager;
++import android.os.Build;
++import android.util.Log;
++
++import net.kdt.pojavlaunch.BuildConfig;
++
++import org.json.JSONException;
++import org.json.JSONObject;
++
++import java.io.File;
++import java.io.FileInputStream;
++import java.io.FileOutputStream;
++import java.io.IOException;
++import java.io.InputStream;
++import java.io.OutputStream;
++import java.net.HttpURLConnection;
++import java.net.URL;
++import java.security.MessageDigest;
++import java.security.NoSuchAlgorithmException;
++import java.util.regex.Pattern;
++
++/**
++ * Mise à jour du launcher par lui-même, comme launcher-update.js sur PC : en Wi-Fi la nouvelle version se télécharge seule,
++ * en données mobiles on demande avant. Android vérifie ensuite qu'elle est signée avec la même clé que l'appli installée.
++ */
++public class ShrekUpdater extends BroadcastReceiver {
++    /** Décrit la dernière version : {"versionCode":8,"version":"0.1.8","url":"https://…apk","size":1,"sha256":"…"}. Voir android/release.sh. */
++    private static final String INDEX = "https://github.com/TEQIH3/shrektime-pack/releases/download/android/android.json";
++    private static final Pattern URLS = Pattern.compile("https://(github\\.com/TEQIH3/shrektime-pack|shrektime\\.fr)/[\\w./-]+\\.apk");
++    private static final String TAG = "ShrekUpdater";
++    private static final String RESULT = "fr.shrektime.launcher.INSTALL_RESULT";
++    private static final long MAX_SIZE = 400L << 20;
++
++    public interface Listener { void onUpdate(JSONObject state); }
++
++    static final class Release {
++        int code;
++        String version, url, sha256;
++        long size;
++    }
++
++    private static volatile Listener sListener;
++    private static Release sReady;
++    private static boolean sWorking, sRegistered;
++
++    // ---------- Recherche ----------
++
++    /** @return la version publiée si elle est plus récente, sinon null */
++    static Release latest(Context context) throws IOException, JSONException {
++        File test = new File(context.getFilesDir(), "update-test.json"); // essais, appli de test seulement
++        boolean testing = BuildConfig.DEBUG && test.isFile();
++        JSONObject o = new JSONObject(testing ? PackSync.readFile(test) : PackSync.downloadString(INDEX));
++        Release r = new Release();
++        r.code = o.getInt("versionCode");
++        r.version = o.getString("version");
++        r.url = o.getString("url");
++        r.sha256 = o.getString("sha256");
++        r.size = o.getLong("size");
++        if (!r.version.matches("[0-9.]{1,20}") || !r.sha256.matches("[0-9a-f]{64}") || r.size <= 0 || r.size > MAX_SIZE) throw new IOException("description invalide");
++        if (!testing && !URLS.matcher(r.url).matches()) throw new IOException("adresse refusée");
++        return r.code > BuildConfig.VERSION_CODE ? r : null;
++    }
++
++    /** Cherche, et télécharge si le Wi-Fi est là. Appelé à l'ouverture, puis toutes les 4 heures. */
++    static void check(Context context, Listener listener) {
++        sListener = listener;
++        if (!begin()) return;
++        try {
++            Release r = latest(context);
++            File dir = dir(context);
++            if (r == null) {
++                clean(dir, null);
++                return;
++            }
++            if (!isComplete(new File(dir, r.version + ".apk"), r)) {
++                ConnectivityManager net = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
++                if (net.isActiveNetworkMetered()) {
++                    send("ask", r, 0, null);
++                    return;
++                }
++            }
++            fetch(context, r);
++        } catch (IOException | JSONException e) {
++            Log.i(TAG, "Recherche : " + e.getMessage()); // pas de bruit pour le joueur
++        } finally { end(); }
++    }
++
++    /** Bouton du bandeau : installe, ou télécharge d'abord. */
++    static void go(Context context) throws Exception {
++        if (ShrekNotifier.isGameRunning(context)) throw new IOException("Ferme Minecraft avant d'installer la mise à jour.");
++        if (!begin()) return;
++        try {
++            Release r = sReady;
++            if (r == null || !isComplete(new File(dir(context), r.version + ".apk"), r)) {
++                r = latest(context);
++                if (r == null) return;
++                fetch(context, r);
++            }
++            send("installing", r, 100, null);
++            install(context, r);
++        } finally { end(); }
++    }
++
++    private static synchronized boolean begin() {
++        if (sWorking) return false;
++        return sWorking = true;
++    }
++    private static synchronized void end() { sWorking = false; }
++
++    private static void send(String state, Release r, int percent, String message) {
++        Listener l = sListener;
++        if (l == null) return;
++        try {
++            JSONObject o = new JSONObject().put("state", state).put("percent", percent).put("message", message);
++            if (r != null) o.put("version", r.version).put("mb", Math.round(r.size / 1048576f));
++            l.onUpdate(o);
++        } catch (JSONException e) { throw new IllegalStateException(e); }
++    }
++
++    // ---------- Téléchargement ----------
++
++    private static File dir(Context context) throws IOException {
++        File dir = new File(context.getCacheDir(), "update");
++        PackSync.ensureDir(dir);
++        return dir;
++    }
++
++    private static void clean(File dir, File keep) {
++        File[] files = dir.listFiles();
++        if (files != null) for (File f : files) if (!f.equals(keep)) f.delete();
++    }
++
++    private static boolean isComplete(File f, Release r) throws IOException {
++        if (!f.isFile() || f.length() != r.size) return false;
++        MessageDigest d = sha256();
++        try (InputStream in = new FileInputStream(f)) {
++            byte[] buf = new byte[65536];
++            for (int n; (n = in.read(buf)) != -1; ) d.update(buf, 0, n);
++        }
++        return PackSync.hex(d.digest()).equals(r.sha256);
++    }
++
++    private static void fetch(Context context, Release r) throws IOException {
++        File dir = dir(context), file = new File(dir, r.version + ".apk"), part = new File(dir, r.version + ".part");
++        if (!isComplete(file, r)) {
++            clean(dir, null);
++            send("available", r, 0, null);
++            MessageDigest d = sha256();
++            HttpURLConnection conn = r.url.startsWith("https:") ? PackSync.open(r.url) : null;
++            try (InputStream in = conn != null ? conn.getInputStream() : new URL(r.url).openStream(); OutputStream out = new FileOutputStream(part)) {
++                byte[] buf = new byte[65536];
++                long total = 0;
++                int last = -1;
++                for (int n; (n = in.read(buf)) != -1; ) {
++                    out.write(buf, 0, n);
++                    d.update(buf, 0, n);
++                    total += n;
++                    if (total > r.size) throw new IOException("Fichier de mise à jour trop gros.");
++                    int percent = (int) (total * 100 / r.size);
++                    if (percent != last) send("downloading", r, last = percent, null);
++                }
++            } finally { if (conn != null) conn.disconnect(); }
++            if (!PackSync.hex(d.digest()).equals(r.sha256)) {
++                part.delete();
++                throw new IOException("Fichier de mise à jour abîmé. Réessaie.");
++            }
++            if (!part.renameTo(file)) throw new IOException("Écriture impossible.");
++        }
++        sReady = r;
++        send("ready", r, 100, null);
++    }
++
++    private static MessageDigest sha256() {
++        try { return MessageDigest.getInstance("SHA-256"); } catch (NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
++    }
++
++    // ---------- Installation ----------
++
++    private static File marker(Context context) { return new File(context.getFilesDir(), "updating"); }
++
++    /** L'appli vient-elle d'être remplacée par sa propre mise à jour ? */
++    static boolean consumeInstalling(Context context) { return marker(context).delete(); }
++
++    private static void install(Context context, Release r) throws IOException {
++        if (!sRegistered) {
++            IntentFilter filter = new IntentFilter(RESULT);
++            if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(new ShrekUpdater(), filter, Context.RECEIVER_NOT_EXPORTED);
++            else context.registerReceiver(new ShrekUpdater(), filter);
++            sRegistered = true;
++        }
++        PackageInstaller installer = context.getPackageManager().getPackageInstaller();
++        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
++        params.setAppPackageName(context.getPackageName());
++        params.setSize(r.size);
++        // une fois que l'appli s'est installée elle-même, Android n'a plus besoin de redemander
++        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
++        for (PackageInstaller.SessionInfo old : installer.getMySessions()) {
++            try { installer.abandonSession(old.getSessionId()); } catch (SecurityException ignored) { /* déjà finie */ }
++        }
++        int id = installer.createSession(params);
++        try (PackageInstaller.Session session = installer.openSession(id)) {
++            try (InputStream in = new FileInputStream(new File(dir(context), r.version + ".apk")); OutputStream out = session.openWrite("launcher", 0, r.size)) {
++                byte[] buf = new byte[65536];
++                for (int n; (n = in.read(buf)) != -1; ) out.write(buf, 0, n);
++                session.fsync(out);
++            }
++            PackSync.writeFile(marker(context), r.version);
++            // Android complète cette intention avec le résultat : elle doit rester modifiable
++            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
++            session.commit(PendingIntent.getBroadcast(context, id, new Intent(RESULT).setPackage(context.getPackageName()), flags).getIntentSender());
++        } catch (IOException | RuntimeException e) {
++            marker(context).delete();
++            try { installer.abandonSession(id); } catch (RuntimeException ignored) { /* déjà finie */ }
++            throw e;
++        }
++    }
++
++    /** Suite de l'installation : Android demande l'accord du joueur, ou dit ce qui n'a pas marché. */
++    @Override
++    public void onReceive(Context context, Intent intent) {
++        int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
++        if (status == PackageInstaller.STATUS_SUCCESS) return;
++        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
++            Intent ask = intent.getParcelableExtra(Intent.EXTRA_INTENT);
++            if (ask != null) context.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
++            return;
++        }
++        marker(context).delete();
++        Log.w(TAG, "Installation : " + status + " " + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
++        String message = null;
++        if (status == PackageInstaller.STATUS_FAILURE_STORAGE) message = "Pas assez de place sur le téléphone.";
++        else if (status == PackageInstaller.STATUS_FAILURE_BLOCKED) message = "Ton téléphone a bloqué l'installation.";
++        else if (status != PackageInstaller.STATUS_FAILURE_ABORTED) message = "L'installation n'a pas marché (code " + status + ").";
++        send(message == null ? "ready" : "error", sReady, 100, message);
++    }
 +}
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/tasks/MinecraftDownloader.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/tasks/MinecraftDownloader.java
 index 83471c8..5b606ad 100644

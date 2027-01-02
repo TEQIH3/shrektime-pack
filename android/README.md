@@ -20,4 +20,6 @@ Basé sur [Angel Aura Amethyst](https://github.com/AngelAuraMC/Amethyst-Android)
   - [TouchController](https://github.com/TouchController/TouchController) 0.3.2 (LGPLv3), non modifié.
   - [BedrockIfy](https://github.com/juancarloscp52/BedrockIfy) 1.11.8 (GPLv3), non modifié.
   - Essai sur PC : `-Dshrektime.mode.file=<fichier>`, le fichier contient `TOUCH`, `GAMEPAD` ou `DESKTOP`.
+- Notifications (`ShrekNotifier.java`) : événements, votes, récompense du jour, même launcher fermé ; rien entre 23 h et 9 h par défaut.
+- Mise à jour automatique (`ShrekUpdater.java`) : `release.sh` prépare `android.json`, à publier avec l'APK dans la version GitHub `android`.
 - Samsung DeX : plein écran, boutons tactiles cachés avec un clavier, le jeu survit au branchement de l'écran.

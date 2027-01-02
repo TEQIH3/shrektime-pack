@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "fr.shrektime.mobile.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["GuiMixin", "ContainerScreenMixin", "HudXaeroMixin", "HudJadeMixin", "HudInventoryMixin", "HudFpsMixin", "ContainerScreenAccessor"],
+  "client": ["GuiMixin", "ContainerScreenMixin", "HudJadeMixin", "HudFpsMixin", "ContainerScreenAccessor"],
   "injectors": { "defaultRequire": 1 }
 }

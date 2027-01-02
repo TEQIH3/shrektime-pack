@@ -3,7 +3,7 @@ html { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; ov
 body { font-family: "Segoe UI", Roboto, system-ui, sans-serif; }
 [hidden] { display: none !important; }
 dialog { max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; }
-#pack-profile { width: 100%; margin-top: 8px; padding: 12px; border-radius: 6px; background: #0c120b; color: #eef1de; border: 1px solid rgba(215, 238, 106, .22); font: inherit; }
+#pack-profile, #controls { width: 100%; margin-top: 8px; padding: 12px; border-radius: 6px; background: #0c120b; color: #eef1de; border: 1px solid rgba(215, 238, 106, .22); font: inherit; }
 .android-tools { flex-wrap: wrap; }
 dialog .android-tools button { flex: 1 1 40%; }
 main { overflow-y: auto; scrollbar-width: none; }
@@ -68,6 +68,7 @@ dialog input { min-width: 0; }
   .news .close { font-size: 22px; padding: 8px 14px; }
   .players { left: 12px; right: 12px; width: auto; bottom: 60px; max-height: 50vh; }
   #update-banner { width: 94vw; }
+  #update-banner button { margin-left: auto; }
   .toast { max-width: 94vw; width: max-content; }
   .toast.adv { left: 12px; right: 12px; min-width: 0; width: auto; }
 

@@ -54,14 +54,15 @@
   // ---------- Réglages ----------
   // Mémoire, connexion directe, Xaero et version du modpack sont gardés par l'appli ; le reste dans settings.json
   const FILE = "/data/settings.json", NATIVE = ["ram", "autoConnect", "xaero", "packProfile", "controls"];
-  const loadSettings = () => ({ performance: false, perfBackup: null, pseudo: "", hideOnLaunch: true, notifications: false, background: false, discordPresence: false, ...parse(N.fsRead(FILE), {}), ...parse(N.prefs(), {}) });
+  const loadSettings = () => ({ performance: false, perfBackup: null, pseudo: "", hideOnLaunch: true, notifications: true, night: false, background: true, discordPresence: false, ...parse(N.fsRead(FILE), {}), ...parse(N.prefs(), {}) });
   function saveSettings(patch) {
     const s = { ...loadSettings(), ...patch }, keep = {};
-    s.performance = !!s.performance; s.pseudo = String(s.pseudo || "").slice(0, 16);
-    for (const k of ["performance", "perfBackup", "pseudo"]) keep[k] = s[k];
+    s.performance = !!s.performance; s.notifications = s.notifications !== false; s.night = s.night === true; s.pseudo = String(s.pseudo || "").slice(0, 16);
+    for (const k of ["performance", "perfBackup", "pseudo", "notifications", "night"]) keep[k] = s[k];
     fs.writeFileSync(FILE, JSON.stringify(keep));
     const p = {}; for (const k of NATIVE) if (patch && k in patch) p[k] = patch[k];
     if (Object.keys(p).length) N.setPrefs(JSON.stringify(p));
+    if (patch && ("notifications" in patch || "night" in patch)) native("notifySync");
     return loadSettings();
   }
 
@@ -188,7 +189,7 @@
   };
 
   window.api = {
-    installUpdate: async () => {},
+    installUpdate: () => native("updateGo"),
     info: async () => ({ launcherVersion: N.version(), mc: config.MC_VERSION, loader: config.LOADER, newsEnabled: true, shopEnabled: true, linkEnabled: pluginApi.enabled, settings: loadSettings() }),
     saveSettings: async (patch) => { const { perfBackup, ...safe } = patch || {}; return saveSettings(safe); },
     serverStatus, playerHeads, playerSkin: (n) => skin(n),
@@ -216,6 +217,7 @@
       if (url) await native("openLink", url);
     },
     openFolder: () => native("openFolder", "/game"),
+    allowNotifications: () => native("notifyAllow"),
     loginMicrosoft: () => { N.open("microsoft"); return new Promise(() => {}); }, // l'écran de Microsoft remplace celui-ci ; la suite arrive par « account »
     loginOffline: async (name) => {
       if (!/^[A-Za-z0-9_]{3,16}$/.test(name || "")) throw new Error("Pseudo invalide : 3 à 16 caractères (lettres, chiffres, _).");
@@ -246,6 +248,14 @@
   }
   window.__shrek.fit = fit;
   const s = parse(N.viewSize(), {}); fit(s.w, s.h);
+
+  // ---------- Notifications et mises à jour : gérées par l'appli, même fermée ----------
+  window.__shrek.today = () => { if (document.readyState === "complete" && N.takeToday()) emit("open-today"); };
+  window.addEventListener("load", () => setTimeout(window.__shrek.today, 300));
+  native("notifySync");
+  const checkUpdate = () => native("updateCheck").catch(() => {});
+  // une fois la page complète : sur un téléphone lent, le bandeau n'existe pas encore avant
+  window.addEventListener("load", () => { setTimeout(checkUpdate, 2000); setInterval(checkUpdate, 4 * 3600000); });
 
   // ---------- Touche retour ----------
   window.__shrek.back = () => {
