@@ -210,7 +210,7 @@ index 8124b0c..e3bc376 100644
  
          super.onBackPressed();
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MainActivity.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MainActivity.java
-index 2cf7b8b..6fff77f 100644
+index 2cf7b8b..00b824a 100644
 --- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MainActivity.java
 +++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MainActivity.java
 @@ -86,7 +86,7 @@ import java.io.IOException;
@@ -252,18 +252,19 @@ index 2cf7b8b..6fff77f 100644
  
          // Listen to IME insets animation
          ViewCompat.setWindowInsetsAnimationCallback(contentFrame, new WindowInsetsAnimationCompat.Callback(WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_STOP) {
-@@ -313,6 +322,10 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
-         } catch (Throwable th) {
-             Tools.showError(this, th);
-         }
+@@ -297,6 +306,11 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
+     }
+ 
+     private void loadControls() {
 +        if (mBedrockControls != null) {
-+            mControlLayout.setControlVisible(false);
++            // Disposition vide : même « cachés », certains boutons classiques restent à l'écran
++            mControlLayout.loadLayout(new CustomControls());
 +            return;
 +        }
-         mDrawerPullButton.setVisibility(mControlLayout.hasMenuButton() ? View.GONE : View.VISIBLE);
-         mControlLayout.toggleControlVisible();
-     }
-@@ -327,6 +340,20 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
+         try {
+             // Load keys
+             mControlLayout.loadLayout(
+@@ -327,6 +341,20 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
          });
      }
  
@@ -284,7 +285,7 @@ index 2cf7b8b..6fff77f 100644
      /** Boilerplate binding */
      private void bindValues(){
          mControlLayout = findViewById(R.id.main_control_layout);
-@@ -383,6 +410,7 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
+@@ -383,6 +411,7 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
          super.onDestroy();
          CallbackBridge.removeGrabListener(touchpad);
          CallbackBridge.removeGrabListener(minecraftGLView);
@@ -292,7 +293,7 @@ index 2cf7b8b..6fff77f 100644
          ContextExecutor.clearActivity();
      }
  
-@@ -393,6 +421,7 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
+@@ -393,6 +422,7 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
          // Layout resize is practically guaranteed on a configuration change, and `onConfigurationChanged`
          // does not implicitly start a layout. So, request a layout and expect the screen dimensions to be valid after the]
          // post.
@@ -300,7 +301,18 @@ index 2cf7b8b..6fff77f 100644
          mControlLayout.requestLayout();
          mControlLayout.post(()->{
              // Child of mControlLayout, so refreshing size here is correct
-@@ -557,8 +586,39 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
+@@ -513,6 +543,10 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
+ 
+     boolean isInEditor;
+     private void openCustomControls() {
++        if(mBedrockControls != null) {
++            Toast.makeText(this, "Ces commandes se modifient dans le jeu : Pause, puis « Commandes tactiles ».", Toast.LENGTH_LONG).show();
++            return;
++        }
+         if(ingameControlsEditorListener == null || ingameControlsEditorArrayAdapter == null) return;
+ 
+         mControlLayout.setModifiable(true);
+@@ -557,8 +591,39 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
                  Toast.LENGTH_SHORT).show();
      }
  
@@ -340,14 +352,6 @@ index 2cf7b8b..6fff77f 100644
          if(isInEditor) {
              if(event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
                  if(event.getAction() == KeyEvent.ACTION_DOWN) mControlLayout.askToExit(this);
-@@ -672,6 +732,7 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
-         navDrawer.setAdapter(gameActionArrayAdapter);
-         navDrawer.setOnItemClickListener(gameActionClickListener);
-         isInEditor = false;
-+        if(mBedrockControls != null) mControlLayout.setControlVisible(false);
-     }
- 
-     @Override
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MinecraftGLSurface.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MinecraftGLSurface.java
 index 44f29bd..463df41 100644
 --- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MinecraftGLSurface.java
