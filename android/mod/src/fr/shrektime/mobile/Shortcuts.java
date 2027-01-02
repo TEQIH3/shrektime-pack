@@ -2,10 +2,10 @@ package fr.shrektime.mobile;
 
 import Nihil.Mods.qcommand.client.CommandEntry;
 import Nihil.Mods.qcommand.client.QCommandActions;
-import Nihil.Mods.qcommand.client.QCommandEditScreen;
 import Nihil.Mods.qcommand.client.QCommandIcon;
 import Nihil.Mods.qcommand.client.QCommandStorage;
 import fr.shrektime.mobile.screen.AddShortcutScreen;
+import fr.shrektime.mobile.screen.EditShortcutScreen;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -51,12 +51,28 @@ public final class Shortcuts {
     }
 
     public static Screen add(Screen parent) {
-        return QCOMMAND ? Q.edit(parent, new CommandEntry("")) : new AddShortcutScreen(parent);
+        return QCOMMAND ? Q.add(parent) : new AddShortcutScreen(parent);
     }
 
     /** @return vrai si une icône a été dessinée */
     public static boolean drawIcon(GuiGraphicsExtractor g, Shortcut s, int x, int y) {
         return QCOMMAND && Q.drawIcon(g, s, x, y);
+    }
+
+    // ---------- Pour l'écran de modification, avec QCommand ----------
+
+    public static void save(CommandEntry entry) {
+        if (QCommandStorage.commands().contains(entry)) QCommandStorage.save();
+        else QCommandStorage.add(entry);
+    }
+
+    public static void remove(CommandEntry entry) { QCommandStorage.remove(entry); }
+
+    public static void moveFirst(CommandEntry entry) {
+        List<CommandEntry> order = new ArrayList<>(QCommandStorage.commands());
+        if (!order.remove(entry)) return;
+        for (CommandEntry e : order) QCommandStorage.remove(e);
+        for (CommandEntry e : order) QCommandStorage.add(e);
     }
 
     /** Ajoute une seule fois les commandes du serveur à celles de QCommand. */
@@ -91,7 +107,8 @@ public final class Shortcuts {
             QCommandActions.execute((CommandEntry) s.entry());
         }
 
-        static Screen edit(Screen parent, CommandEntry entry) { return new QCommandEditScreen(parent, entry); }
+        static Screen edit(Screen parent, CommandEntry entry) { return new EditShortcutScreen(parent, entry); }
+        static Screen add(Screen parent) { return edit(parent, new CommandEntry("")); }
 
         static boolean drawIcon(GuiGraphicsExtractor g, Shortcut s, int x, int y) {
             QCommandIcon icon = QCommandIcon.resolve((CommandEntry) s.entry());

@@ -74,7 +74,7 @@ public class ShortcutsScreen extends Screen {
         private final Shortcuts.Shortcut mShortcut;
 
         ShortcutButton(int x, int y, int w, Shortcuts.Shortcut shortcut) {
-            super(x, y, w, H, shortcut.label(), mEditing ? Style.RED : Style.GRAY, () -> onShortcut(shortcut));
+            super(x, y, w, H, shortcut.label(), mEditing ? Style.DARK : Style.GRAY, () -> onShortcut(shortcut));
             mShortcut = shortcut;
             if (Shortcuts.QCOMMAND) setIconSpace(20);
         }

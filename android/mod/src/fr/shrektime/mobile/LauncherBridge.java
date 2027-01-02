@@ -12,7 +12,7 @@ public final class LauncherBridge {
     private static final int TYPE = 100;
     private static final int QUERY_MODE_GAMEPAD = 0, QUERY_MODE_DESKTOP = 1;
     private static final int QUERY_CHAT = 2, QUERY_SHORTCUTS = 3, QUERY_PAUSE = 4;
-    private static final int SHOW_KEYBOARD = 5, HIDE_KEYBOARD = 6;
+    private static final int SHOW_KEYBOARD = 5, HIDE_KEYBOARD = 6, MOVE_CURSOR = 7;
 
     private static final MethodHandle NOTIFY = find();
 
@@ -63,5 +63,11 @@ public final class LauncherBridge {
 
     /** @param bottom bas du champ de texte, de 0 (haut de l'écran) à 1, à garder visible au-dessus du clavier */
     public static void showKeyboard(float bottom) { send(SHOW_KEYBOARD, Math.round(Math.clamp(bottom, 0f, 1f) * 10000)); }
+    /** Place le curseur de la manette ; x et y de 0 à 1. */
+    public static void moveCursor(float x, float y) {
+        if (TEST_FILE != null) ShrekTimeMobile.LOGGER.info("Curseur {} {}", x, y);
+        send(MOVE_CURSOR, Math.round(x * 10000), Math.round(y * 10000));
+    }
+
     public static void hideKeyboard() { send(HIDE_KEYBOARD); }
 }

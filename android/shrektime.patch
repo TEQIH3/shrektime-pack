@@ -1,5 +1,5 @@
 diff --git a/app_pojavlauncher/build.gradle b/app_pojavlauncher/build.gradle
-index 11a696b..0af3630 100644
+index 11a696b..fdd42b1 100644
 --- a/app_pojavlauncher/build.gradle
 +++ b/app_pojavlauncher/build.gradle
 @@ -86,10 +86,10 @@ android {
@@ -27,8 +27,8 @@ index 11a696b..0af3630 100644
          targetSdkVersion 34
 -        versionCode 10000000
 -        versionName getVersionName()
-+        versionCode 5
-+        versionName "0.1.4"
++        versionCode 6
++        versionName "0.1.5"
          multiDexEnabled true //important
          resValue 'string', 'curseforge_api_key', getCFApiKey()
          externalNativeBuild {
@@ -210,7 +210,7 @@ index 8124b0c..e3bc376 100644
  
          super.onBackPressed();
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MainActivity.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MainActivity.java
-index 2cf7b8b..00b824a 100644
+index 2cf7b8b..94b3cfe 100644
 --- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MainActivity.java
 +++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MainActivity.java
 @@ -86,7 +86,7 @@ import java.io.IOException;
@@ -312,7 +312,7 @@ index 2cf7b8b..00b824a 100644
          if(ingameControlsEditorListener == null || ingameControlsEditorArrayAdapter == null) return;
  
          mControlLayout.setModifiable(true);
-@@ -557,8 +591,39 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
+@@ -557,8 +591,44 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
                  Toast.LENGTH_SHORT).show();
      }
  
@@ -342,6 +342,11 @@ index 2cf7b8b..00b824a 100644
 +    }
 +
 +    @Override
++    public void moveGamepadCursor(float x, float y) {
++        minecraftGLView.moveGamepadCursor(x, y);
++    }
++
++    @Override
 +    public void setMenuTabVisible(boolean visible) {
 +        if(!isInEditor) mDrawerPullButton.setVisibility(visible ? View.VISIBLE : View.GONE);
 +    }
@@ -353,7 +358,7 @@ index 2cf7b8b..00b824a 100644
              if(event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
                  if(event.getAction() == KeyEvent.ACTION_DOWN) mControlLayout.askToExit(this);
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MinecraftGLSurface.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MinecraftGLSurface.java
-index 44f29bd..463df41 100644
+index 44f29bd..9e46e71 100644
 --- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MinecraftGLSurface.java
 +++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MinecraftGLSurface.java
 @@ -94,6 +94,11 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
@@ -386,7 +391,7 @@ index 44f29bd..463df41 100644
  
              // Mouse found
              if(CallbackBridge.isGrabbing()) return false;
-@@ -269,6 +278,7 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
+@@ -269,10 +278,16 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
              return true; //mouse event handled successfully
          }
          TouchControllerUtils.processTouchEvent(e, this);
@@ -394,6 +399,15 @@ index 44f29bd..463df41 100644
          if (mIngameProcessor == null || mInGUIProcessor == null) return true;
          return mCurrentTouchProcessor.processTouchEvent(e);
      }
+ 
++    /** ShrekTime : place le curseur de la manette dans un menu ; x et y de 0 à 1. */
++    public void moveGamepadCursor(float x, float y) {
++        if(mGamepadHandler instanceof Gamepad) ((Gamepad) mGamepadHandler).jumpTo(x, y);
++    }
++
+     private void createGamepad(View contextView, InputDevice inputDevice) {
+         if (CallbackBridge.sGamepadDirectInput) {
+             mGamepadHandler = new DirectGamepad();
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PojavApplication.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PojavApplication.java
 index 6a49727..961bac3 100644
 --- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PojavApplication.java
@@ -453,6 +467,80 @@ index bf198fa..72bb187 100644
              // When in multi-window mode, asking for fullscreen makes no sense (cause the launcher runs in a window)
              // So, ignore the fullscreen setting when activity is in multi window mode
              if(fullscreen && !multiWindowMode){
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/customcontrols/gamepad/Gamepad.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/customcontrols/gamepad/Gamepad.java
+index d9a6099..8901417 100644
+--- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/customcontrols/gamepad/Gamepad.java
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/customcontrols/gamepad/Gamepad.java
+@@ -314,6 +314,15 @@ public class Gamepad implements GrabListener, GamepadHandler {
+         }
+     }
+ 
++    /** ShrekTime : saute à un endroit du menu ; x et y de 0 à 1. */
++    public void jumpTo(float x, float y) {
++        if(isGrabbing) return;
++        CallbackBridge.mouseX = x * CallbackBridge.windowWidth;
++        CallbackBridge.mouseY = y * CallbackBridge.windowHeight;
++        placePointerView((int) (CallbackBridge.mouseX / PREF_SCALE_FACTOR), (int) (CallbackBridge.mouseY / PREF_SCALE_FACTOR));
++        CallbackBridge.sendCursorPos(CallbackBridge.mouseX, CallbackBridge.mouseY);
++    }
++
+     /** Place the pointer on the screen, offsetting the image size */
+     private void placePointerView(int x, int y){
+         mPointerImageView.setX(x - mPointerImageView.getWidth()/2f);
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/customcontrols/gamepad/GamepadMap.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/customcontrols/gamepad/GamepadMap.java
+index c18c5dc..d30a65d 100644
+--- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/customcontrols/gamepad/GamepadMap.java
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/customcontrols/gamepad/GamepadMap.java
+@@ -94,19 +94,21 @@ public class GamepadMap {
+         GamepadMap gameMap = GamepadMap.createEmptyMap();
+ 
+         gameMap.BUTTON_A.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_SPACE;
+-        gameMap.BUTTON_B.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_Q;
+-        gameMap.BUTTON_X.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_E;
+-        gameMap.BUTTON_Y.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_F;
++        gameMap.BUTTON_B.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_LEFT_SHIFT;
++        gameMap.BUTTON_B.isToggleable = true;
++        gameMap.BUTTON_X.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_F;
++        gameMap.BUTTON_Y.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_E;
+ 
+         gameMap.DIRECTION_FORWARD.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_W;
+         gameMap.DIRECTION_BACKWARD.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_S;
+         gameMap.DIRECTION_RIGHT.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_D;
+         gameMap.DIRECTION_LEFT.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_A;
+ 
+-        gameMap.DPAD_UP.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_LEFT_SHIFT;
+-        gameMap.DPAD_DOWN.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_O;    //For mods ?
+-        gameMap.DPAD_RIGHT.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_K;   //For mods ?
+-        gameMap.DPAD_LEFT.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_J;    //For mods ?
++        // ShrekTime : comme sur Bedrock
++        gameMap.DPAD_UP.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_F5;
++        gameMap.DPAD_DOWN.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_Q;
++        gameMap.DPAD_RIGHT.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_T;
++        gameMap.DPAD_LEFT.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_F13; // raccourcis de ShrekTime Mobile
+ 
+         gameMap.SHOULDER_LEFT.keycodes[0] = GamepadMap.MOUSE_SCROLL_UP;
+         gameMap.SHOULDER_RIGHT.keycodes[0] = GamepadMap.MOUSE_SCROLL_DOWN;
+@@ -148,14 +150,17 @@ public class GamepadMap {
+             keycodes[0] = keycodes[1] = keycodes[2] = keycodes[3] = GamepadMap.MOUSE_SCROLL_DOWN;
+         }
+ 
+-        menuMap.DPAD_DOWN.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_O; //For mods ?
+-        menuMap.DPAD_RIGHT.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_K; //For mods ?
+-        menuMap.DPAD_LEFT.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_J; //For mods ?
++        // ShrekTime Mobile fait sauter le curseur de bouton en bouton avec les flèches
++        menuMap.DPAD_UP.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_UP;
++        menuMap.DPAD_DOWN.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_DOWN;
++        menuMap.DPAD_RIGHT.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_RIGHT;
++        menuMap.DPAD_LEFT.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_LEFT;
+ 
+         menuMap.SHOULDER_LEFT.keycodes[0] = GamepadMap.MOUSE_SCROLL_UP;
+         menuMap.SHOULDER_RIGHT.keycodes[0] = GamepadMap.MOUSE_SCROLL_DOWN;
+ 
+         menuMap.BUTTON_SELECT.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_ESCAPE;
++        menuMap.BUTTON_START.keycodes[0] = LwjglGlfwKeycode.GLFW_KEY_ESCAPE;
+ 
+         return menuMap;
+     }
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/LocalLoginFragment.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/LocalLoginFragment.java
 index e4e2e5d..86a00e3 100644
 --- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/LocalLoginFragment.java
@@ -881,10 +969,10 @@ index f73aaf6..ad5e2b5 100644
  
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/BedrockControls.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/BedrockControls.java
 new file mode 100644
-index 0000000..310562e
+index 0000000..ba71ad7
 --- /dev/null
 +++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/shrek/BedrockControls.java
-@@ -0,0 +1,271 @@
+@@ -0,0 +1,278 @@
 +package net.kdt.pojavlaunch.shrek;
 +
 +import android.content.Context;
@@ -921,6 +1009,8 @@ index 0000000..310562e
 +        /** @param bottom bas du champ de texte, de 0 à 1 : il doit rester visible au-dessus du clavier */
 +        void showGameKeyboard(float bottom);
 +        void hideGameKeyboard();
++        /** Place le curseur de la manette ; x et y de 0 à 1. */
++        void moveGamepadCursor(float x, float y);
 +        /** L'onglet du menu du launcher n'est montré que dans les menus du jeu. */
 +        void setMenuTabVisible(boolean visible);
 +    }
@@ -1089,6 +1179,11 @@ index 0000000..310562e
 +                return true;
 +            case 6:
 +                c.mHandler.post(c.mHost::hideGameKeyboard);
++                return true;
++            case 7:
++                if (action.length < 3) return false;
++                float x = action[1] / 10000f, y = action[2] / 10000f;
++                c.mHandler.post(() -> c.mHost.moveGamepadCursor(x, y));
 +                return true;
 +            default: return false;
 +        }

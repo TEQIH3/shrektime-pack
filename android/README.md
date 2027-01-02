@@ -16,6 +16,7 @@ Basé sur [Angel Aura Amethyst](https://github.com/AngelAuraMC/Amethyst-Android)
   - `mod/` : ShrekTime Mobile, notre mod (LGPLv3). Menus, tchat et inventaires à gros boutons, raccourcis de commandes
     partagés avec QCommand, interface réduite avec une manette. `BedrockControls.java`, côté appli, lui dit si le joueur
     utilise ses doigts, une manette ou un clavier et une souris.
+    Dans les menus, la croix de la manette fait sauter le curseur de bouton en bouton (`GamepadNavigation`).
   - [TouchController](https://github.com/TouchController/TouchController) 0.3.2 (LGPLv3), non modifié.
   - [BedrockIfy](https://github.com/juancarloscp52/BedrockIfy) 1.11.8 (GPLv3), non modifié.
   - Essai sur PC : `-Dshrektime.mode.file=<fichier>`, le fichier contient `TOUCH`, `GAMEPAD` ou `DESKTOP`.

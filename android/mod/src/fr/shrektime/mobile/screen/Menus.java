@@ -38,7 +38,8 @@ public final class Menus {
     static boolean hasModMenu() { return MOD_MENU; }
     static boolean hasTouchController() { return TOUCH; }
     static void openMods(Screen parent) { Minecraft.getInstance().gui.setScreen(ModMenu.create(parent)); }
-    static void openTouchControls(Screen parent) { Minecraft.getInstance().gui.setScreen(TouchMenu.create(parent)); }
+    static void openTouchControls(Screen parent) { Minecraft.getInstance().gui.setScreen(new TouchOptionsScreen(parent)); }
+    static void openTouchController(Screen parent) { Minecraft.getInstance().gui.setScreen(TouchMenu.create(parent)); }
 
     // classes à part : chargées seulement si le mod est là
     private static final class ModMenu {
